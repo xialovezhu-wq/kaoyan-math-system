@@ -11,7 +11,9 @@
 
 ### 可选成稿字段
 
-`claims` 每项使用 `claim_id/content/scope/basis/status/source_refs/observation_refs`；有效时间为可选 `valid_from/valid_to`，替代与冲突为可选 `supersedes/conflicts_with`。`observation_refs` 精确绑定 `event_id` 与 `observation_sha256`，不能用题目标签代替真实观察。没有已提交观察的新材料可引用完整原始用户原话，保持其证据限制；不得为了绑定新增观察事件。删改旧条目须有 `claims_revision_reason`。
+`claims` 每项使用 `claim_id/content/scope/basis/status/source_refs/observation_refs`。有效时间为可选 `valid_from/valid_to`，替代与冲突为可选 `supersedes/conflicts_with`。`observation_refs` 精确绑定 `event_id` 与 `observation_sha256`，不能用题目标签代替真实观察。没有已提交观察的新材料可引用完整原始用户原话，保持其证据限制。省略整个 `claims` 字段会继承现行判断及其来源。
+
+显式修订列表前，逐概况在 `claim_revision_targets` 固定 `{claim_id: 前版 claim_sha256}`，并填写 `claims_revision_reason`。用现行精确讲题读回的 `claim_sha256` 绑定每个目标。`prepare` 冻结该范围，接受时对当前前版复核同 ID 改写、遗漏及可能改变旧判断的替代或冲突关系。仍有效的判断保留在列表内，撤回走下文的精确 `retract`，替代可修订原 ID 或增加指向旧项的 `supersedes`。清理已退役的列表项也须指定精确目标。已接受的前驱和原始来源沿历史链保留。
 
 读当前或 `valid_at` 时，只有同知识点内已确认、来源核验通过且无未解冲突的替代可结束旧判断。候选或纯推断的 `supersedes` 只保留为关系线索。历史替代使用已知范围内的有效日期。后继证据变化时继续遵守明确撤回和原有效期。如果已登记的替代无法验回且旧判断仍需裁决，返回 `supersession_unverified`，保留可见的冲突及证据缺口。
 
@@ -37,6 +39,10 @@ A 外发分包在原计划和 stage 回执上运行 `inspect-contributions`，�
 ## 一次有界读取
 
 日常入口保持 `math_teaching_context.py resolve`，精确 ID、concept、三种 view、预算及旧输出保持兼容。自然语言、当前操作、待整理证据与历史时间查询使用同一入口的扩展参数。
+
+日常讲题沿用 4500 字节。空间不足时先压缩固定选法说明，优先交付本题已核点的完整有效判断。仍超预算时，`personal_judgments.claims_omitted` 给出省略数，`omitted_claims` 列出能送达的知识点键和判断 ID。使用 `claim_readback.base_args` 保留原题身份和视图，再附 `--concept <稳定键> --claim-id <判断ID>` 精确读回。若仍有未列出的 ID，同范围只传 `--claim-id` 可先读可见 ID。精确读取本身超预算时按其 `required_min_bytes` 提高该次请求额度。protected 返回空判断，after_attempt 沿用原来源与答案遮蔽。省略项不能用同版本号冒充完整缓存命中。
+
+当前讲题同时有有效判断和已核方法时，组合预算优先保留判断，以及各路线完整的首步、条件和来源定位。保留候选和主线的原有角色。若完整组合放不下，`omitted_method_ids` 列出未送达的方法，`material_readback.args` 给出同题、同点、同视图和实际所需字节的原入口参数。`required_min_bytes` 按能送达上述内容的组合计算，增加额度不会因展开其它材料而再次挤掉它们。长推导、图和导航可用剩余额度或相应原入口补读。
 
 1. 第一层为当前任务入口和适用稳定偏好。
 2. 第二层为当前知识点、操作、教材条件、有效判断和下一检查点。
@@ -113,3 +119,5 @@ postcommit 按来源变化更新个人证据和摘要依赖项。正式批次接
 选择先检查来源、掌握判断和答案保护，再比较保留题的证据正确性、响应时间、内存与常驻服务数量。记录检索时间与实质讲解时间的区别；安装、fixture 通过、真实资料评测、默认启用是不同完成状态。
 
 热索引和运行依赖留本机；样本、日志、备份和过程报告按既有 T9 check-output/register 规则保存。服务配置和状态均由原入口维护，不新增用户操作页面。
+
+历史维护中，新增的独立及提示后表现须落到同点、同次、同一操作的证据。可在概况行提交 `summary_evidence` 数组，每项包含 `text`（短摘要原分句）、`outcome` 和 `evidence_id`。已核步骤用 `step:` 加原步骤规范 JSON 的 SHA-256，正式观察用 `observation:<事件 ID>:<观察 SHA-256>`。证据唯一且无歧义的旧输入可直接核定。涉及多道题和多个步骤时逐句绑定，否定、待核及数学概念本身不构成独立作答。新结论与已有决定冲突时先核当前有效证据；回放已接受的维护沿原回执续办。

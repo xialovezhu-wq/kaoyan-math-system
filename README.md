@@ -61,3 +61,5 @@ PYTHONDONTWRITEBYTECODE=1 python3 错题知识网络/scripts/math_teaching_conte
 ## 许可证
 
 本仓库自有的应用层源码、工作流文档与合成示例采用 [MIT 许可证](LICENSE)。此授权不涵盖 Python、Pillow、FSRS、pandas、PyMuPDF、python-docx 等第三方依赖、操作系统框架、模型服务或使用者另行导入的题目、教材与个人资料；这些内容仍遵守各自的许可与使用条款。
+
+本次审阅涵盖正式摘要归因、次日选题、显示授权与归档续办。[流程与合成验收](docs/math-skill-alignment.md)

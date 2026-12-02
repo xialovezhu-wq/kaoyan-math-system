@@ -1,4 +1,4 @@
 interface:
   display_name: "数学单题快速入库"
-  short_description: "按原消息边界封存当前题完整对话及原图，验回同一 Capture 与保存状态。"
-  default_prompt: "使用 $kaoyan-math-wrong-intake，按本题原身份一次保存完整已展示的对话、卷面与原始附件。成功后只返回真实回执和包链接；明确要求的回顾由教学入口先复用同题资料。"
+  short_description: "快存当前数学题，在原网址整理题面、公式和可复算的步骤。"
+  default_prompt: "使用 $kaoyan-math-wrong-intake 保存本题的完整对话与原附件，把各问已讲的公式和计算步骤整理到原题页，给我链接和快存回执。如果本轮要求续题，再展示下一题。"

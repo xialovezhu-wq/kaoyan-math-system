@@ -3,33 +3,20 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+import hashlib
 from html import escape
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 import time
 
-from math_sidebar import panel_target, standalone, write_page
+from math_sidebar import standalone, write_page
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
-NODE_RENDER = r"""
-const fs = require('fs');
-const katex = require(process.argv[1]);
-const formulas = JSON.parse(fs.readFileSync(0, 'utf8'));
-try {
-  const rendered = formulas.map(latex => katex.renderToString(latex, {
-    output: 'mathml', displayMode: true, throwOnError: true,
-    trust: false, strict: 'error'
-  }));
-  process.stdout.write(JSON.stringify(rendered));
-} catch (error) {
-  process.stderr.write(error.message);
-  process.exitCode = 1;
-}
-"""
+from math_typography import FormulaBatch, typeset
 
 
 def required_text(value, field):
@@ -39,13 +26,7 @@ def required_text(value, field):
 
 
 def render_formulas(formulas):
-    result = subprocess.run(
-        ["node", "-e", NODE_RENDER, str(ASSETS / "katex.min.js")],
-        input=json.dumps(formulas), text=True, capture_output=True, check=False,
-    )
-    if result.returncode:
-        raise ValueError("formula rendering failed: " + result.stderr.strip())
-    return json.loads(result.stdout)
+    return typeset([{"latex":latex, "display":True} for latex in formulas])
 
 
 def fill_template(name, values):
@@ -53,23 +34,49 @@ def fill_template(name, values):
     return re.sub(r"__([A-Z_]+)__", lambda match: values[match[1]], template)
 
 
-def render_method_mapping(flow_id, title, method):
-    formulas = []
+def method_structure(method):
+    """Keyless paths are valid only while the ordered method tree can be identified."""
+    explicit = set()
+
+    def signature(node):
+        label = required_text(node.get("label"), "method.label")
+        key = node.get("step_id")
+        if key is not None:
+            if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key) or key in explicit:
+                raise ValueError("method.step_id must be a unique identifier within this method")
+            explicit.add(key)
+        children = node.get("children", [])
+        if not isinstance(children, list):
+            raise ValueError("method.children must be a list")
+        # Equal, unnamed siblings cannot be distinguished by label after a reorder.
+        counts = Counter(c.get("label") for c in children if c.get("step_id") is None)
+        branches = [(signature(c), c if c.get("step_id") is None and counts[c["label"]] > 1 else None)
+                    for c in children]
+        return key, label, branches
+
+    raw = json.dumps(signature(method), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode()).hexdigest()[:24]
+
+
+def render_method_mapping(flow_id, title, method, *, live=False, detail_nodes=None):
+    batch = FormulaBatch()
+    structure = method_structure(method)
+    cards = {}
 
     def render_item(item, field):
         label = item.get("label", "")
         latex = item.get("latex", "")
         if not isinstance(label, str) or not isinstance(latex, str) or not (label.strip() or latex.strip()):
             raise ValueError(f"{field} must contain a label or a formula")
-        text = f'<span class="mapping-text">{escape(label)}</span>' if label.strip() else ""
+        text = f'<span class="mapping-text">{batch.prose(label)}</span>' if label.strip() else ""
         if not latex.strip():
             return text
-        token = f"<!--math:{len(formulas)}-->"
-        formulas.append(latex)
+        token = batch.mark(latex)
         return f'{text}<span class="mapping-equation">{token}</span>'
 
-    def render_node(node, depth=0):
-        label = escape(required_text(node.get("label"), "method.label"))
+    def render_node(node, path="0", depth=0):
+        step_key = "id-" + node["step_id"] if node.get("step_id") else f"tree-{structure}-{path}"
+        label = batch.prose(required_text(node.get("label"), "method.label"))
         preview = render_item(node["process"], "method.process")
         sections = []
         for key, heading in (("calculation", "计算细节"), ("formulas", "基本公式"), ("conclusions", "二级结论")):
@@ -80,16 +87,25 @@ def render_method_mapping(flow_id, title, method):
                 body = "".join(f'<p>{render_item(item, key)}</p>' for item in items)
                 sections.append(f'<div class="mapping-section"><h3>{heading}</h3>{body}</div>')
 
+        details = "".join(sections)
+        if detail_nodes is not None and node.get("step_id"):
+            # The overview and the focused calculation share the actual typeset items.
+            def item_data(item):
+                return {k: item[k] for k in ("label", "latex") if k in item}
+            raw = {"process": item_data(node["process"])}
+            raw.update({k: [item_data(item) for item in node[k]]
+                        for k in ("calculation", "formulas", "conclusions") if k in node})
+            cards[node["step_id"]] = {"title": node["label"], "mainline": raw,
+                                      "html": '<div class="mapping-preview">'+preview+'</div>'+details}
         children = node.get("children", [])
-        if not isinstance(children, list):
-            raise ValueError("method.children must be a list")
         branches = ""
         if children:
-            branches = '<ul role="list">' + "".join(render_node(child, depth + 1) for child in children) + "</ul>"
-        details = "".join(sections)
+            branches = '<ul role="list">' + "".join(
+                render_node(child, f"{path}-{i}", depth + 1) for i, child in enumerate(children)
+            ) + "</ul>"
         return (
-            f'<li style="--depth:{depth}"><div class="mapping-row">'
-            f'<div class="mapping-method"><span>{label}</span></div>'
+            f'<li style="--depth:{depth}"><div class="mapping-row" data-step-key="{step_key}">'
+            f'<div class="mapping-method"><span class="mapping-label">{label}</span></div>'
             '<span class="mapping-arrow" aria-hidden="true"></span>'
             '<details class="mapping-process"><summary class="cursor-interaction">'
             f'<span class="mapping-preview">{preview}</span>'
@@ -98,12 +114,19 @@ def render_method_mapping(flow_id, title, method):
         )
 
     rows = render_node(method)
-    rendered = render_formulas(formulas)
-    rows = re.sub(r"<!--math:(\d+)-->", lambda match: rendered[int(match[1])], rows)
-    return fill_template("method-mapping.html", {"FLOW_ID": flow_id, "TITLE": escape(title), "ROWS": rows})
+    rows, *bodies = batch.finish_many([rows, *(card["html"] for card in cards.values())])
+    for (step, card), body in zip(cards.items(), bodies):
+        detail_nodes[step] = {**card, "html": body}
+    fragment = fill_template("method-mapping.html", {"FLOW_ID": flow_id, "TITLE": escape(title), "ROWS": rows})
+    if live:
+        return fragment
+    # File exports also work offline. The live reader loads each asset once per document.
+    style = (ASSETS / "method-mapping.css").read_text()
+    script = (ASSETS / "method-mapping.js").read_text()
+    return f"{fragment}\n<style>{style}</style>\n<script>{script}</script>"
 
 
-def render(data):
+def render(data, *, live=False, detail_nodes=None):
     flow_id = required_text(data.get("id"), "id")
     if not re.fullmatch(r"[a-z][a-z0-9-]*", flow_id):
         raise ValueError("id must use lowercase ASCII letters, digits and hyphens")
@@ -111,7 +134,7 @@ def render(data):
     if "method" in data:
         if "steps" in data:
             raise ValueError("provide either method or steps")
-        return render_method_mapping(flow_id, title, data["method"])
+        return render_method_mapping(flow_id, title, data["method"], live=live, detail_nodes=detail_nodes)
     steps = data.get("steps")
     if not isinstance(steps, list) or not steps:
         raise ValueError("steps must be a nonempty list")
@@ -169,20 +192,28 @@ def render(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", default="-", help="JSON file or - for stdin")
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--output", type=Path, help="Explicit standalone file export")
+    parser.add_argument("--present-mode",choices=("update_only","present"),default="present")
     parser.add_argument("--figure", type=Path, help="Optional local math-renderer fragment approved for this same question and stage")
     args = parser.parse_args()
     started = time.perf_counter()
     try:
         source = sys.stdin.read() if args.input == "-" else Path(args.input).read_text()
         data = json.loads(source)
+        if args.output is None:
+            if args.figure:
+                raise ValueError("publish a scope-bound visual section for a live figure")
+            from math_page import execute
+            result, status = execute("upsert", data, args.present_mode)
+            print(json.dumps(result, ensure_ascii=False))
+            return status
         fragment = render(data)
         if args.figure:
             fragment += "\n" + args.figure.read_text(encoding="utf-8")
         output = args.output.expanduser().resolve()
         write_page(output, standalone(data["title"], fragment))
         print(json.dumps({
-            "status": "rendered", **panel_target(output, data["title"]),
+            "status": "rendered", "path": str(output), "delivery": "file_export",
             "elapsed_ms": round((time.perf_counter() - started) * 1000),
         }, ensure_ascii=False))
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as error:

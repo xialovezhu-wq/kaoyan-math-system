@@ -1,0 +1,35 @@
+{
+  "skill_name": "kaoyan-math-question-worker",
+  "evals": [
+    {
+      "id": 1,
+      "name": "起手提示",
+      "prompt": "给定平滑函数，学习者请求一个能动笔的步骤。",
+      "expected_output": "从题设找当前条件，给一次可执行运算后等待。",
+      "expectations": [
+        "从题设找当前条件，给一次可执行运算后等待。"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "保留合法路线",
+      "prompt": "合成解答先设中间变量，求导时漏写内层导数。",
+      "expected_output": "保留合法代换，只修第一次遗漏的乘因子。",
+      "expectations": [
+        "保留合法代换，只修第一次遗漏的乘因子。"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "同题显示",
+      "prompt": "在获准的小问题页上补上当前步骤。",
+      "expected_output": "复用同一页，前台定位本轮区块。",
+      "expectations": [
+        "复用同一页，前台定位本轮区块。"
+      ],
+      "files": []
+    }
+  ]
+}

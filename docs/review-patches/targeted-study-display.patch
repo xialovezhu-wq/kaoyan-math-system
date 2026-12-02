@@ -1,0 +1,186 @@
+--- a/global_browser/ego_reader.py
++++ b/global_browser/ego_reader.py
+@@ -179,12 +179,15 @@
+     def window_for(self, target):
+         return self.command('Browser.getWindowForTarget', {'targetId': target})
+
+-    def pages(self):
++    def pages(self, *, with_activity=True):
+         rows = []
+-        for t, window in self.reader_targets():
+-            target = t['targetId']
+-            rows.append({'pageId': page_id(target), 'targetId': target, 'windowId': window['windowId'], 'title': t['title'], 'url': t['url'],
+-                         'index': len(rows), 'ownership': 'user', 'isActive': self.evaluate(target, 'return !document.hidden')})
++        for tab, window in self.reader_targets():
++            target = tab['targetId']
++            row = {'pageId': page_id(target), 'targetId': target, 'windowId': window['windowId'],
++                   'title': tab['title'], 'url': tab['url'], 'index': len(rows), 'ownership': 'user'}
++            if with_activity:
++                row['isActive'] = self.evaluate(target, 'return !document.hidden')
++            rows.append(row)
+         return rows
+
+     def windows(self):
+@@ -208,19 +211,20 @@
+         self.command('Target.activateTarget', {'targetId': target})
+
+     def create_tab(self, window_id, url):
+-        tabs = [p for p in self.pages() if p['windowId'] == window_id]
+-        if not tabs:
++        if not any(w['windowId'] == window_id for _, w in self.reader_targets()):
+             raise DisplayError('focus_unavailable', 'No reading tab in the requested window')
+-        # An occluded window can report all documents hidden. Explicit presentation
+-        # may bring that exact user window forward before creating its new tab.
+-        anchor = next((p for p in tabs if p['isActive']), tabs[0])
+-        self.select(anchor['targetId'])
+         target = self.command('Target.createTarget', {'url': 'about:blank'})['targetId']
+         if self.window_for(target)['windowId'] != window_id:
+-            self.command('Target.closeTarget', {'targetId': target})
++            info = self.command('Target.getTargetInfo', {'targetId': target})['targetInfo']
++            if info['url'] == 'about:blank':
++                self.command('Target.closeTarget', {'targetId': target})
+             raise DisplayError('display_ambiguous', 'ego lite created the tab in a different window')
+         self.navigate(target, 'url', url)
+-        return next(p for p in self.pages() if p['targetId'] == target)
++        row = next((r for r in self.pages(with_activity=False) if r['targetId'] == target), None)
++        if row is None:
++            raise DisplayError('tab_gone', 'The requested reading tab is no longer available')
++        row['isActive'] = self.evaluate(target, 'return !document.hidden')
++        return row
+
+     def navigate(self, target, action, url=None):
+         session = self.session(target)
+--- a/global_browser/browser.py
++++ b/global_browser/browser.py
+@@ -130,6 +130,18 @@
+         raise DisplayError("provider_unavailable", "BrowserOS returned no tab list")
+     return rows
+
++def page_metadata(rpc):
++    # Finding a registered URL needs only browser-process metadata. A background
++    # page may be suspended while the requested page is entirely usable.
++    if isinstance(rpc, EgoReader):
++        return rpc.pages(with_activity=False)
++    return pages(rpc)
++
++def page_is_active(rpc, row):
++    if 'isActive' in row:
++        return row['isActive']
++    return rpc.evaluate(row['targetId'], 'return !document.hidden')
++
+ def page_eval(rpc, page, expression):
+     if isinstance(rpc, EgoReader):
+         return rpc.evaluate(rpc.resolve(page), expression)
+@@ -260,6 +272,12 @@
+
+ def create_reading_tab(pid, native_id, window_id, rpc, url):
+     if isinstance(rpc, EgoReader):
++        # Select the already identified native window without activating an
++        # unrelated document or reading its DOM to choose a tab.
++        if not hs("""local w=hs.window.get(v.id)
++            if not w or w:application():pid()~=v.pid then print('false');return end
++            w:focus();print('true')""", id=native_id, pid=pid):
++            raise DisplayError('focus_unavailable', 'The requested reading window is unavailable')
+         return rpc.create_tab(window_id, url)
+     previous={r["pageId"] for r in pages(rpc)}
+     pressed=hs("""local w=hs.window.get(v.id)
+@@ -307,7 +325,7 @@
+         if writing_key:
+             from writing_layout import writing_display
+             display, lease = writing_display(writing_key,url)
+-        rows=pages(rpc)
++        rows=page_metadata(rpc)
+         row=normal_page(rows,url)
+         if detail:
+             from detail_clicks import latest, adapter
+@@ -330,7 +348,7 @@
+                 if row:url=root_url(row["url"])
+         if not row and not present:
+             raise DisplayError("tab_gone","This entity has no open reading tab")
+-        in_place=bool(detail and row and row["isActive"] and display)
++        in_place=bool(detail and row and display and page_is_active(rpc, row))
+         placement=window(pid,rpc,display,place=present and learning and display is not None and not in_place,page=row,bind=not writing_key,owned_native=lease.get("native_id") if writing_key else None)
+         if in_place and (placement.get("display_id")!=display["uuid"] or placement.get("visible_points",0)<3 or not placement.get("on_screen")):
+             in_place=False
+@@ -363,8 +381,11 @@
+             if row["windowId"]!=placement["window_id"]:
+                 raise DisplayError("display_ambiguous","The page belongs to a different window")
+             page=row["pageId"]
+-            if present and not row["isActive"]:
+-                select_tab(rpc,pid,placement["native_id"],row,pages(rpc))
++            if present and not in_place:
++                if isinstance(rpc, EgoReader):
++                    rpc.select(row["targetId"])
++                elif not row["isActive"]:
++                    select_tab(rpc,pid,placement["native_id"],row,pages(rpc))
+             result={**placement,"tab_id":page,"page_id":page,"canonical_url":url,"provider":cfg["bundle"]}
+             receipt_file=None
+             if artifact_version is not None:
+@@ -438,13 +459,15 @@
+                 if code.startswith("const n=document.getElementById("):
+                     visible_element(rpc, page, anchor)
+                 result['visible_anchor'] = anchor
+-            current=normal_page(pages(rpc),url)
+-            if present and current and not current["isActive"]:
+-                until=time.monotonic()+1
+-                while current and not current["isActive"] and time.monotonic()<until:
+-                    time.sleep(.04);current=normal_page(pages(rpc),url)
+-            if not current or current["pageId"]!=page: raise DisplayError("tab_gone")
+-            result["active"]=current["isActive"]
++            until = time.monotonic() + 1
++            while True:
++                current = normal_page(page_metadata(rpc), url)
++                if not current or current["pageId"] != page:
++                    raise DisplayError("tab_gone")
++                result["active"] = page_is_active(rpc, current)
++                if result["active"] or not present or time.monotonic() >= until:
++                    break
++                time.sleep(.04)
+             if present and not result["active"]: raise DisplayError("focus_unavailable")
+             if present:
+                 restore_front(inv["front"], pid, visible_window=placement["native_id"])
+@@ -498,7 +521,7 @@
+         raise DisplayError('invalid_request','Supply a short exact text excerpt from the updated page')
+     page = result.get('page_id') or result.get('tab_id')
+     with connection() as (_, pid, rpc):
+-        row=next((r for r in pages(rpc) if r['pageId']==page and r['isActive']),None)
++        row=next((r for r in page_metadata(rpc) if r['pageId']==page and page_is_active(rpc,r)),None)
+         if not row or root_url(row['url'])!=root_url(result.get('canonical_url','')):
+             raise DisplayError('focus_unavailable','The requested reading page is no longer selected')
+         code = "const needle=" + json.dumps(text) + ";const id=" + json.dumps(anchor) + ";" + """
+--- a/tests/test_global_browser_contract.py
++++ b/tests/test_global_browser_contract.py
+@@ -30,6 +30,33 @@
+         self.send_header("Content-Type","application/json" if body is not None else "text/html")
+         self.end_headers()
+         self.wfile.write(json.dumps(body).encode() if body is not None else b'<html lang="en"></html>')
++
++
++class TargetedActivity(unittest.TestCase):
++    def test_suspended_other_document_does_not_block_presenting_a_reading_page(self):
++        url = 'http://127.0.0.1:9001/example'
++        class ReaderStub(browser.EgoReader):
++            def __init__(self):
++                self.probes = []
++            def reader_targets(self):
++                return [(dict(targetId=k,title=k,url=u), {'windowId':1})
++                        for k,u in [('asleep','http://127.0.0.1:9001/other'), ('requested',url)]]
++            def select(self, target):
++                assert target == 'requested'
++            def evaluate(self, target, code):
++                if target != 'requested':
++                    raise AssertionError('another renderer was queried')
++                self.probes.append(target)
++                return {'url':url,'visible':True} if 'url:location.href' in code else True
++        reader = ReaderStub()
++        placement = {'native_id':1,'window_id':1,'visible_points':5,'on_screen':True}
++        with patch.object(browser,'connection',return_value=contextlib.nullcontext(({'bundle':'fixture'},10,reader))), \
++             patch.object(browser,'inventory',return_value={'screens':[],'front':'fixture'}), \
++             patch.object(browser,'window',return_value=placement), patch.object(browser,'restore_front'):
++            result = browser.show(url)
++        self.assertEqual(result['canonical_url'],url)
++        self.assertTrue(result['active'])
++        self.assertTrue(reader.probes)
+
+
+ class OpenerContract(unittest.TestCase):

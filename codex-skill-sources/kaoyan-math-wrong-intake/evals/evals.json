@@ -1,0 +1,25 @@
+{
+  "skill_name": "kaoyan-math-wrong-intake",
+  "evals": [
+    {
+      "id": 1,
+      "name": "封存边界",
+      "prompt": "保存今天的合成小问题面和两次作答。",
+      "expected_output": "按原消息顺序封存首答、提示和订正，再验回唯一 Capture。",
+      "expectations": [
+        "按原消息顺序封存首答、提示和订正，再验回唯一 Capture。"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "原事件恢复",
+      "prompt": "正式提交成功，归档登记失败。",
+      "expected_output": "使用原提交身份只补归档与定位证明。",
+      "expectations": [
+        "使用原提交身份只补归档与定位证明。"
+      ],
+      "files": []
+    }
+  ]
+}

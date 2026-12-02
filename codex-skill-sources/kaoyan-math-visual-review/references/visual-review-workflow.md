@@ -1,33 +1,5 @@
-# Visual Review Workflow
+# 晚间复盘作业顺序
 
-## 1. Resolve The Requested Outcome
-
-Choose one primary result: chat review, narration script, structured Markdown, or HTML artifact. Route formal intake and explicit old-question selection before composing the review.
-
-## 2. Build A Minimal Evidence Table
-
-Start from the user summary, named formal IDs, an existing daily-filter shortlist, and relevant wiki or method-gap pages. Record for each claim its source and whether it is verified, inferred, or missing.
-
-Use Obsidian to locate stable notes when needed. Use Chronicle only when the request depends on recent visible context; carry forward likely topics or IDs as locators, then verify them in stable sources.
-
-Stop retrieval when the core conclusion, error patterns, priority questions, and tomorrow actions are supported. Do not keep searching to add examples or polish.
-
-## 3. Synthesize The Review
-
-Create one narrative:
-
-1. today’s central problem;
-2. evidence-backed error patterns;
-3. the method gap and correct first action;
-4. how the available priority questions illustrate it;
-5. tomorrow’s ordered actions.
-
-Use `output-structure.md`. If HTML is the primary artifact, also use `html-review-template.md`.
-
-## 4. Apply The Write Boundary
-
-Ordinary reviews remain in chat. An explicit artifact request may create one file in an existing safe location. Tutor sync runs only when explicitly requested. Follow `safety-boundaries.md` for all writes.
-
-## 5. Validate And Finish
-
-Check evidence coverage and missing fields. Render HTML when applicable. Confirm protected formal data is unchanged, then report the artifact path or chat-only result and any unresolved evidence.
+1. 按用户给定日期、已选题或指定页面确定范围。从当日 Capture、已核题图与解析建立题和小问对应，只有找不到来源时使用历史定位。
+2. 依 [每题记忆卡](output-structure.md)提炼二级结论和基本公式，逐节点把方法接到已核的本题过程。检查每问的覆盖、条件与结果，正文保留短语和公式。
+3. 阅读卡沿[本机模板](html-review-template.md)和[写入边界](safety-boundaries.md)生成。在[外屏整题页](../../kaoyan-math-question-worker/references/sidebar-delivery.md)验回题目 section 及日期目录，聊天附稳定网址。

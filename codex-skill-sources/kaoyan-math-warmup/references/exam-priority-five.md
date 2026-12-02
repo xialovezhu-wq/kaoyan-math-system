@@ -1,5 +1,7 @@
 # 次日题单的真实证据与验选
 
+本页供明确点名的旧式高频晨练。普通次日五题、压缩题单和以点概面使用[现行选题入口](../../kaoyan-math-nightly-qa/references/point-review-selection.md)。
+
 ## 日期和弱点
 
 目标日 D 固定用 D−1 的真实快存。先沿原始学习日完成相应的正式提交和个性化摘要接受，用现行摘要和快存原始对话交叉核对。补充 Capture 跟随真实题目，不重复制造错次。早于或晚于 D−1 的学习不作为本次目标，真实接触仍参与同题去重。
@@ -7,6 +9,10 @@
 现行候选包为 `math-examstyle-five-candidates-v2`。覆盖模式的 `action_evidence` 收录当日有效的错答、卡住、提示后修复和独立正确逐点观测，`anchors` 给弱观测对应的摘要和同版考频。收到 `previous_day_formal_intake_pending` 或摘要缺失时先续已有正式入库，提交或摘要已完成部分不重放。无有效证据时保留实际缺项。参考题面、图和解析从已核来源读取，无法读原件的地方明示。
 
 候选包的 `learning_inventory` 收齐当天每份 Capture、源包原话、正式目标和裁决。新计划的 `study_review` 以 Capture ID 为键逐项填 `formal_id`、`outcome`、`review`，记录核到的正确前缀、断点和未验证部分。同题补充接到同一次作答。某题无须练习也保留这项盘点。
+
+## 个人拒选的整题考法
+
+候选包的 `personal_exam_forms` 来自正式选题偏好。每个准备标为 match 的候选，在 `personal_form_review` 按规则 ID 写 `excluded` 布尔值和 `asked_for`，后者写出题面实际要求的对象、位置和结果。命中拒选考法则按已有 not_matching 入口交排除理由。原题和同题身份在供题时直接过滤，换背景题在最终验选时再核。近期参照需核原卷小问和条件，局部共用计算不能单独证明完整应用考法复现。
 
 ## 考法与交付题源
 

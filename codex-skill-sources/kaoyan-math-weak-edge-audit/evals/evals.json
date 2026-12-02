@@ -1,0 +1,25 @@
+{
+  "skill_name": "kaoyan-math-weak-edge-audit",
+  "evals": [
+    {
+      "id": 1,
+      "name": "相同标签",
+      "prompt": "两个合成概念同属一章，操作条件不同。",
+      "expected_output": "读回两个细点的独立依据，保留待裁决的范围。",
+      "expectations": [
+        "读回两个细点的独立依据，保留待裁决的范围。"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "逐项裁决",
+      "prompt": "只列合成关系候选，按序选择。",
+      "expected_output": "返回有编号的目录，等待选定后处理。",
+      "expectations": [
+        "返回有编号的目录，等待选定后处理。"
+      ],
+      "files": []
+    }
+  ]
+}

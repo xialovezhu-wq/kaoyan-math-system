@@ -1,34 +1,7 @@
-# Visual Review Boundaries
+# 复盘写入与证据边界
 
-## Protected Data
+普通睡前复盘只读学习记录，沿[睡前纸质复盘](print-review.md)制作阅读导图。明确点名现有题页或 HTML 时，可创建或原址更新相应阅读页。在已有 `数学一回滚复习系统/知识点复盘/阅读卡片/` 或已指定安全目录交付，修改前保留旧版于核验后的 T9。过程数据、验证与备份按数学 T9 规则登记。
 
-The review workflow never edits:
+获准复盘的已学习题目可使用已核的完整原题图或题面结构，只放用户本次需要的题面与知识内容。使用原图中的题面区域，选项保留。原题图混有解析或未解锁信息时只用获准题面，可回归清晰原件或结构化题面。次日或其他受保护题的答案、解法、未授权素材和完整私有作答证据都留在原入口。保护范围从生成前确定，隐藏控件不是保护。
 
-- `错题知识网络/错题卡/*.md`;
-- `错题知识网络/生成/`;
-- `数学一回滚复习系统/复习单元.json` or `复习记录.jsonl`;
-- raw screenshots, PDFs, source notes, Chronicle records, or source exports.
-
-It does not run wrongnet rebuild or scheduler write commands.
-
-## Authorization
-
-- An ordinary request to summarize or review authorizes inspection and a chat response only.
-- An explicit request for HTML, saving, or a finished artifact authorizes one file and, if needed, one safe review/wiki subdirectory inside this project.
-- Updating Tutor/StudyVault or adding another durable summary still requires that requested scope; creating the necessary safe subdirectory is covered by the explicit artifact request.
-- Formal card changes and unified redo selection route to their dedicated skills.
-
-## Safe Artifact Locations
-
-Prefer an existing project-approved directory such as:
-
-- `错题知识网络/wiki/reviews/`;
-- `错题知识网络/wiki/operation_center/review_outputs/`.
-
-Do not save to the repository root, `错题卡/`, `生成/`, rollback folders, or raw-source directories. If no existing safe directory is suitable, create one project-local review subdirectory for the explicitly requested artifact. Do not overwrite another artifact or broaden the project scope.
-
-## Evidence Protection
-
-The artifact may contain IDs, short source handles, topic labels, concrete error patterns, method gaps, first-action reminders, and tomorrow’s route. It must not reproduce complete problem statements, long solutions, answer keys, source images, or private screen history that is not needed for the review.
-
-Missing facts remain `待确认`, `未记录`, `待补充`, or `待评分`. Never infer date, duration, ID, source, wrong cause, mastery, or redo result from screen context alone.
+复盘不改正式错题卡、生成索引、复习单元、调度、作答和评分记录，不更新错因或掌握度。显式 Tutor/StudyVault 同步用 [Tutor 安全派生层](tutor-review-closure.md)。没有可靠知识或题面依据时只注明缺项，按已核材料继续。

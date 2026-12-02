@@ -49,6 +49,18 @@ def validate(files):
     ids = [q.get('question_id') for q in questions]
     if not ids or any(not isinstance(i, str) or not i for i in ids) or len(ids) != len(set(ids)):
         raise ValueError('unique_student_question_ids_required')
+    if plan.get('review_policy') == 'focused-qa-v1':
+        if len(questions) > 5 or plan.get('question_ids') != ids:
+            raise ValueError('focused_review_requires_at_most_five_ordered_questions')
+        wrapup = plan.get('wrapup_seconds')
+        if type(wrapup) is not int or not 30 <= wrapup <= 180:
+            raise ValueError('focused_review_wrapup_must_be_30_to_180_seconds')
+        budgets = [q.get('time_budget_seconds') for q in questions]
+        if (any(type(s) is not int or s <= 0 for s in budgets)
+                or sum(budgets) + wrapup > 900):
+            raise ValueError('focused_review_budget_must_fit_15_minutes')
+        if any(not isinstance(q.get('prompt'), str) or not q['prompt'].strip() for q in questions):
+            raise ValueError('focused_review_student_prompt_required')
     return manifest, ids
 
 

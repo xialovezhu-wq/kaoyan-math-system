@@ -304,6 +304,61 @@ def _previously_indexed_capture_reference(root, record, prior_hashes, prior_sour
         return False
 
 
+def _same_source_with_new_card_labels(root, record, frozen, own_ids):
+    """Prove that the original reference bytes survived a card's label additions."""
+    import math_concept_index as native
+    refs = record.get('source_refs') or []
+    meta = record.get('metadata') or {}
+    kind = record.get('kind')
+    if (kind not in ('accepted_conversation_excerpt', 'accepted_capture_reference', 'general_learning_material')
+            or record.get('formal_id') is not None or record.get('summary') or record.get('history')
+            or record.get('association') != 'learning_material_not_personal_error'
+            or record.get('not_proof_of_same_error') is not True or meta.get('personal_evidence') is not False
+            or meta.get('status') not in ('verified', 'verified_cached_offline')):
+        return False
+    try:
+        if kind == 'general_learning_material':
+            if not _static_reference_for_new_membership(root, record, frozen['_basis_sources']):
+                return False
+            refs = [ref for ref in refs if Path(ref['path']).parent == BASE / 'source_cache']
+        if len(refs) != 1:
+            return False
+        ref = refs[0]
+        source = Path(ref['path'])
+        if source.parent != BASE / 'source_cache':
+            return False
+        expected = frozen['_basis_sources'][ref['path']]['sha256']
+        safe_source(root, ref)
+        entry = json.loads((root / source).read_bytes())
+        if (entry.get('source_kind') != kind or not isinstance(entry.get('labels'), list)
+                or entry.get('text') != record.get('text')
+                or entry.get('metadata') != meta or not entry.get('formal_ids')
+                or not set(entry['formal_ids']).issubset(own_ids)):
+            return False
+        labels = entry['labels']
+        if labels != record.get('labels'):
+            # The index attaches the owning cards' configured overlays after
+            # the source adapter has written the cache. Authenticate those too.
+            alias_path = native.ALIASES
+            pinned = frozen['_basis_sources'][alias_path.as_posix()]['sha256']
+            raw = (root / alias_path).read_bytes()
+            if hashlib.sha256(raw).hexdigest() != pinned:
+                return False
+            overlays = json.loads(raw)['card_concepts']
+            extra = [label for fid in entry['formal_ids'] for label in native._items(overlays.get(fid))]
+            if list(dict.fromkeys(labels + extra)) != record.get('labels'):
+                return False
+        basis = frozen['_basis_records']
+        old = [label for label in entry['labels'] if native.concept_key(label) not in basis
+               or record['record_id'] in basis[native.concept_key(label)]]
+        if old == entry['labels']:
+            return False
+        before = json.dumps({**entry, 'labels':old}, ensure_ascii=False, sort_keys=True).encode()
+        return hashlib.sha256(before).hexdigest() == expected
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+
+
 def write_changed(path, value):
     data = value if isinstance(value, bytes) else value.encode() if isinstance(value, str) else (canonical(value)+'\n').encode()
     if path.is_file() and path.read_bytes() == data:
@@ -330,8 +385,23 @@ def safe_source(root, ref):
     path = path.resolve(strict=True)
     if not path.is_relative_to(root) or not path.is_file():
         raise ValueError('profile_source_outside_repository')
-    if hashlib.sha256(path.read_bytes()).hexdigest() != ref.get('sha256'):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != ref.get('sha256'):
         raise ValueError('profile_source_changed:'+ref['path'])
+    if 'turn_span' in ref:
+        # Character offsets refer to one original visible turn, including any
+        # preceding question's recap. Never trim or rewrite the capture itself.
+        span = ref['turn_span']
+        if (not isinstance(span, list) or len(span) != 2 or any(type(x) is not int for x in span)
+                or not 0 <= span[0] < span[1] or type(ref.get('sequence')) is not int
+                or ref.get('role') not in {'user','assistant'}):
+            raise ValueError('invalid_profile_turn_span')
+        conversation = json.loads(data)
+        turns = [turn for turn in conversation.get('turns', []) if turn.get('sequence') == ref['sequence']
+                 and turn.get('role') == ref['role']]
+        if (conversation.get('schema_version') != 'math-conversation-v1' or len(turns) != 1
+                or span[1] > len(turns[0]['text']) or turns[0]['text'][span[0]:span[1]] != ref.get('quote')):
+            raise ValueError('profile_turn_span_quote_mismatch')
     return {**ref, 'path': ref['path'], 'sha256': ref['sha256']}
 
 
@@ -371,11 +441,28 @@ def _owned_turns(root, ref):
     try:
         safe_source(root, ref)
         path = Path(ref['path'])
-        parts = path.parts
+        native_path = path
+        # The A receiver stages the verified original as evidence/<sha256>.json.
+        # Use that copy only if its exact bytes are bound by the native package.
+        if path.parent.name == 'evidence' and path.name == ref['sha256'] + '.json':
+            raw = (root / path).read_bytes()
+            if hashlib.sha256(raw).hexdigest() != ref['sha256']:
+                return []
+            copied = json.loads(raw)
+            if not isinstance(copied, dict) or copied.get('schema_version') != 'math-conversation-v1':
+                return []
+            package_id = copied.get('package_id')
+            if not isinstance(package_id, str) or not re.fullmatch(r'MATHPKG-[0-9a-f]{24}', package_id):
+                return []
+            manifests = list((root / '数学一回滚复习系统/快速入库来源').glob(f'*/{package_id}/manifest.json'))
+            if len(manifests) != 1:
+                return []
+            native_path = manifests[0].relative_to(root).with_name('conversation.json')
+        parts = native_path.parts
         if (len(parts) == 5 and parts[:2] == ('数学一回滚复习系统', '快速入库来源')
                 and re.fullmatch(r'\d{4}-\d{2}-\d{2}', parts[2])
-                and re.fullmatch(r'MATHPKG-[0-9a-f]{24}', parts[3]) and path.name == 'conversation.json'):
-            manifest_path, receipt_path = (root/path.parent/name for name in ('manifest.json', 'receipt.json'))
+                and re.fullmatch(r'MATHPKG-[0-9a-f]{24}', parts[3]) and native_path.name == 'conversation.json'):
+            manifest_path, receipt_path = (root/native_path.parent/name for name in ('manifest.json', 'receipt.json'))
             if any(p.is_symlink() or p.resolve() != p for p in (manifest_path, receipt_path)):
                 return []
             manifest, receipt = (json.loads(p.read_bytes()) for p in (manifest_path, receipt_path))
@@ -385,9 +472,15 @@ def _owned_turns(root, ref):
             if (manifest['schema_version'] == 'math-conversation-package-v1' and manifest['subject'] == 'math'
                     and manifest['package_id'] == receipt['package_id'] == parts[3] and manifest['study_date'] == parts[2]
                     and receipt['schema_version'] == 'math-conversation-package-receipt-v1'
-                    and binding['path'] == path.as_posix() and binding['sha256'] == ref['sha256']
+                    and binding['path'] == native_path.as_posix() and binding['sha256'] == ref['sha256']
                     and digest({k: manifest[k] for k in fields}) == manifest['canonical_sha256'] == receipt['canonical_sha256']):
-                document = json.loads((root/path).read_bytes())
+                if native_path == path:
+                    raw = (root/path).read_bytes()
+                    if hashlib.sha256(raw).hexdigest() != ref['sha256']:
+                        return []
+                    document = json.loads(raw)
+                else:
+                    document = copied
                 if (document['schema_version'] == 'math-conversation-v1' and document['subject'] == 'math'
                         and document['package_id'] == parts[3] and isinstance(document['turns'], list)):
                     return document['turns']
@@ -718,7 +811,7 @@ def _source_lookup(conn):
     return lookup
 
 
-def _checked_personal_context(root, conn, value, *, source_lookup=None):
+def _checked_personal_context(root, conn, value, *, source_lookup=None, teaching_formal=None, unmapped_source=False):
     """Hot reads use indexed hashes plus stat guards, never reopen raw evidence."""
     import math_concept_index as native
     result = copy.deepcopy(value)
@@ -748,9 +841,25 @@ def _checked_personal_context(root, conn, value, *, source_lookup=None):
         import math_exam_context
         result['exam_context'] = math_exam_context.stale(result.get('exam_context'))
 
+    # These are already in the bounded per-point projection. Link a preference
+    # to a question only when its very own guarded source has that identity.
+    source_questions = {}
+    if teaching_formal or unmapped_source:
+        for atom in result.get('step_evidence', []):
+            for ref in atom.get('source_refs', []):
+                if ref.get('formal_id'):
+                    source_questions.setdefault((ref.get('path'), ref.get('sha256')), set()).add(ref['formal_id'])
+        for atom in result.get('step_evidence', []):
+            ids = {ref['formal_id'] for ref in atom.get('source_refs', []) if ref.get('formal_id')}
+            atom['question_binding'] = _question_binding(ids, teaching_formal)
+
     if '_preference_guards' in result:
         preferences, guards = result.get('teaching_preferences', []), result.pop('_preference_guards')
         accepted = [p for i, p in enumerate(preferences) if i < len(guards) and current(guards[i])]
+        if teaching_formal or unmapped_source:
+            for pref, refs in zip(preferences, guards):
+                ids = {fid for ref in refs for fid in source_questions.get((ref.get('path'), ref.get('sha256')), ())}
+                pref['question_binding'] = _question_binding(ids, teaching_formal)
         if len(accepted) != len(preferences):
             result['teaching_preferences_status'] = 'partial' if accepted else 'source_changed'
         if accepted:
@@ -779,15 +888,62 @@ def _checked_personal_context(root, conn, value, *, source_lookup=None):
     return result
 
 
+def _contains_answer_marker(text):
+    # A terminal instruction not to give/seek an answer has no payload.
+    # Anchor it to the end of this exact string; "不要给最终答案：B" stays blocked.
+    if not isinstance(text, str):
+        return bool(ANSWER_MARKER.search(canonical(text)))
+    guarded = re.sub(r'(?:不|勿|不要)(?:先|再|直接)?(?:求|给出?|报出?|写出?|透露|揭示)(?:最终|正确|标准)答案[。.!！]?\s*$', '', text)
+    return bool(ANSWER_MARKER.search(guarded))
+
+def after_attempt_personal_suffix(summary, prefs):
+    """Exact personal block following a protected, source-bound method intro."""
+    first, sep, tail = summary.partition('\n')
+    if not sep or not _contains_answer_marker(first) or not tail.startswith('已有记录：') or _contains_answer_marker(tail):
+        return None
+    if any(first == f"在“{pref.get('scope')}”的范围内：{pref.get('approach')}" for pref in prefs):
+        return tail
+    return None
+
+
 def _after_attempt_personal_context(value):
     """An attempt unlocks scoped observations, not their raw answer turns."""
     if value.get('object_role') in ('step_reference', 'conclusion_reference'):
         return value
     withheld = set()
-    for field in ('short_summary', 'next_check', 'progress', 'solution_connections', 'teaching_preferences'):
-        if value.get(field) and ANSWER_MARKER.search(canonical(value[field])):
+
+    summary = value.get('short_summary', '')
+    prefs = value.get('teaching_preferences', [])
+    if _contains_answer_marker(summary):
+        # A compiled profile may put one reference method before a separately
+        # authored learner-evidence block. Remove the whole guarded component,
+        # only at a verified preference boundary. Never split a free-form
+        # answer at a newline or expose a continuation of its result.
+        remaining = after_attempt_personal_suffix(summary, prefs)
+        if remaining is not None:
+            value['short_summary'] = remaining
+            withheld.add('short_summary.reference_preference')
+        else:
+            value.pop('short_summary', None)
+            withheld.add('short_summary')
+            # A separate follow-up can echo literal numerical answers from the
+            # protected history even without its own answer marker.
+            numeric = r'(?<![0-9])[-+−]?\d+(?:/\d+|\.\d+)(?![0-9])'
+            if set(re.findall(numeric, summary)) & set(re.findall(numeric, value.get('next_check',''))):
+                value.pop('next_check', None)
+                withheld.add('next_check')
+    for field in ('next_check', 'progress', 'solution_connections'):
+        if value.get(field) and _contains_answer_marker(value[field]):
             value.pop(field)
             withheld.add(field)
+    if prefs:
+        allowed = [pref for pref in prefs if not any(_contains_answer_marker(text) for text in pref.values() if isinstance(text,str))]
+        if len(allowed) != len(prefs):
+            withheld.add('teaching_preferences')
+            if allowed:
+                value['teaching_preferences'] = allowed
+            else:
+                value.pop('teaching_preferences')
     # These states can still be used with their conditions and coverage. A raw
     # user or assistant quote may contain the result or another subquestion.
     for atom in value.get('step_evidence', []):
@@ -804,7 +960,48 @@ def _after_attempt_personal_context(value):
     return value
 
 
-def _low_budget_personal(base, personal, frequency, max_bytes, *, compact_teaching=False, method=None):
+def _question_binding(ids, formal):
+    if not ids:
+        return 'concept_history'
+    if formal is None:
+        return 'prior_question_identity_unconfirmed'
+    if ids == {formal}:
+        return 'same_question_history'
+    return 'multiple_questions' if formal in ids else 'other_question_history'
+
+
+def _compact_teaching_evidence(row, operation):
+    """Order whole, source-checked observations within this exact fine point."""
+    operation = str(operation or '').casefold()
+    query_pairs = {operation[i:i + 2] for i in range(len(operation) - 1)}
+
+    def relevance(item):
+        # Match the stated applicability before the recommended technique.
+        # An exclusion such as “不覆盖交线” cannot support selecting that step.
+        scope = item.get('scope') or ' '.join(str(item.get(k, '')) for k in ('condition', 'handoff'))
+        scope = re.split(r'不覆盖|不包含|未展示|未独立|不扩(?:大|成)', scope, maxsplit=1)[0].casefold()
+        hits = sum(pair in scope for pair in query_pairs)
+        return (item.get('question_binding') not in {'other_question_history', 'prior_question_identity_unconfirmed'}, hits,
+                item.get('basis') == 'explicit_preference')
+
+    groups = []
+    for field, status_field in [('teaching_preferences', 'teaching_preferences_status'),
+                                ('step_evidence', 'step_evidence_status'),
+                                ('solution_connections', None)]:
+        candidates = sorted(row.get(field, []), key=relevance, reverse=True)
+        if candidates:
+            item = candidates[0]
+            if field == 'step_evidence':
+                item = {k: item[k] for k in ('step_ids', 'state', 'scope', 'coverage', 'question_binding') if k in item}
+            block = {field: [item]}
+            if status_field and status_field in row:
+                block[status_field] = row[status_field]
+            groups.append(block)
+    return groups
+
+
+def _low_budget_personal(base, personal, frequency, max_bytes, *, compact_teaching=False, method=None,
+                         evidence=()):
     """Keep one complete reviewed short summary if the combined math bundle cannot fit."""
     if not personal or base.get('status') != 'budget_too_small':
         return None
@@ -818,18 +1015,15 @@ def _low_budget_personal(base, personal, frequency, max_bytes, *, compact_teachi
         slim['detail_lookup'] = 'same_identity_concepts_and_view_with_required_budget'
     if frequency:
         if compact_teaching:
-            # The teaching view announces counts, tier and scope. Defer year
-            # lists and repeated display copy while keeping mapping/coverage.
-            frequency = copy.deepcopy(frequency)
-            for field in ('display_policy', 'count_policy'):
-                frequency.pop(field, None)
-            for topic in frequency.get('topics', []):
-                for window in topic.get('windows', {}).values():
-                    for field in ('years', 'year_count', 'available_year_count'):
-                        window.pop(field, None)
+            import math_exam_context
+            frequency = math_exam_context.compact_teaching_frequency(frequency)
         slim['exam_frequency'] = frequency
         if len(canonical(slim).encode()) > max_bytes:
             slim.pop('exam_frequency')
+    for block in evidence:
+        record = {**slim['records'][0], **block}
+        if len(canonical({**slim, 'records': [record]}).encode()) <= max_bytes:
+            slim['records'] = [record]
     if compact_teaching and method and method.get('status') == 'available':
         primary = method.get('primary_method_id')
         route = next((r for r in method.get('routes', []) if r.get('method_id') == primary), None) if primary else None
@@ -965,6 +1159,8 @@ def prepare_updates(repo_root, payload, *, prospective_concepts=()):
     seen, updates = set(), []
     claim_targets = _claim_revision_targets(payload)
     for row in payload['updates']:
+        if 'intake_point_marks' in row:
+            raise ValueError('intake_point_marks_derived_from_committed_observations')
         key = row.get('concept_key')
         if (key not in known and key not in prospective_concepts) or key in seen:
             raise ValueError('unknown_or_duplicate_profile_concept:'+str(key))
@@ -1124,6 +1320,9 @@ def _accept_maintenance(root, payload, maintenance_reason):
                 'SELECT r.payload FROM records r JOIN membership m ON r.id=m.record_id WHERE m.key=?', (key,))]
             path = root/SEMANTIC/(key+'.json')
             old = json.loads(path.read_text()) if path.exists() else None
+            from math_summary_evidence import check_maintenance
+            if not old or old.get('maintenance_id') != maintenance_id:
+                check_maintenance(root, row, old, prepared.get('memory_corrections', []), prepared['_basis_records'][key])
             recorded_at = old.get('memory_recorded_at') if old and old.get('maintenance_id') == maintenance_id else memory.now()
             stored = {**row, 'schema': SCHEMA, 'status': 'accepted_semantic_maintenance',
                       'maintenance_id': maintenance_id, 'maintenance_reason': reason,
@@ -1134,6 +1333,8 @@ def _accept_maintenance(root, payload, maintenance_reason):
                       'evidence_review_event_ids': prepared['_basis_review_event_ids'][key],
                       'memory_recorded_at': recorded_at,
                       'memory_predecessor': old.get('memory_predecessor') if old and old.get('maintenance_id') == maintenance_id else old.get('content_sha256') if old else None}
+            if old and old.get('intake_point_marks'):
+                stored['intake_point_marks'] = old['intake_point_marks']
             stored['content_sha256'] = digest(stored)
             archive = None
             unchanged = old == stored
@@ -1289,6 +1490,11 @@ def _accept_updates(repo_root, payload, event_id):
         import math_A_profile_merge
         contributions = math_A_profile_merge.validate(root, prepared, event_ids=event_ids)
     if event['event_type']=='concept_review':
+        import math_concept_review
+        from math_summary_evidence import check_review, needs_check
+        if any(needs_check(row, 'review_summary_evidence') for row in prepared['updates']):
+            session = math_concept_review.load_session(root, event['session_path'])
+            check_review(prepared['updates'], session['payload']['observations'], session['payload']['conversation'])
         allowed=set(event['concept_keys'])
     else:
         import math_concept_index as native
@@ -1328,6 +1534,8 @@ def _accept_updates(repo_root, payload, event_id):
                         and not (quality_owned and rid not in previous
                                  and _previously_indexed_capture_reference(
                                      root, value, prior_hashes, payload.get('_basis_sources', {})))
+                        and not (quality_owned and rid not in previous
+                                 and _same_source_with_new_card_labels(root, value, payload, own_ids))
                         and not (quality_owned and previous == {}
                                  and _static_reference_for_new_membership(
                                      root, value, payload.get("_basis_sources", {})))):
@@ -1362,6 +1570,10 @@ def _accept_updates(repo_root, payload, event_id):
                   'memory_predecessor': old.get('content_sha256') if old else None}
         if provenance:
             stored['batch_contribution_sources'] = provenance
+        from math_personal_recall import marked_summary
+        marks = [*(old or {}).get('intake_point_marks',[]), *marked_summary(events,row['concept_key'])]
+        if marks:
+            stored['intake_point_marks'] = list({digest(m):m for m in marks}.values())
         stored['content_sha256']=digest(stored)
         archive = None
         if old:
@@ -1967,7 +2179,7 @@ def _formal_question_images(root, formal_id, card_path):
 
 
 def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_version=None, formal_id=None, source_id=None,
-            fallback_concepts=None, *, compact_teaching=False, teaching_methods=None):
+            fallback_concepts=None, *, compact_teaching=False, teaching_methods=None, teaching_operation=None):
     import math_concept_index as native
     import math_problem_methods as methods
     import math_exam_profile as exam
@@ -2012,6 +2224,12 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
             # Formal filenames may contain the method or result in their title.
             # The neutral ID and original question images suffice before an attempt.
             identity={k:v for k,v in identity.items() if k!='card_path'}
+        import math_daily_prestudy as daily
+        published = daily.snapshot(root, version=meta['version']) if compact_teaching else None
+
+        def teaching_payloads(selected):
+            return daily.teaching_rows(root, conn, selected, view, meta['version'], prepared=published)
+
         keys=[];unknown=[];ambiguous=[];suggestions={};query_key_groups=[]
         bad={native.normalize(x['alias']) for x in meta.get('alias_problems',[])}
         for q in concepts:
@@ -2025,10 +2243,10 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
                 # a personal profile for the method alias.
                 if view != 'protected':
                     alias = methods.alias_key(q)
-                    alias_row = conn.execute('SELECT payload FROM teaching_profiles WHERE key=? AND view=?', (alias, view)).fetchone()
+                    alias_row = teaching_payloads([alias]).get(alias)
                     if alias_row:
                         found = [alias]
-                        if json.loads(alias_row[0]).get('object_role') in ('step_reference', 'conclusion_reference'):
+                        if json.loads(alias_row).get('object_role') in ('step_reference', 'conclusion_reference'):
                             unknown.remove(q)
             keys.extend(k for k in found if k not in keys)
             query_key_groups.append(found)
@@ -2054,11 +2272,11 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
                 [r['method_id'], r.get('status', 'available'), r.get('binding_status')] for r in result['routes']]})
             return result
 
+        prepared_rows = teaching_payloads(keys)
         for key in keys:
-            row=conn.execute('SELECT payload FROM teaching_profiles WHERE key=? AND view=?',(key,view)).fetchone()
-            if not row:
+            if key not in prepared_rows:
                 continue
-            value=json.loads(row[0])
+            value=json.loads(prepared_rows[key])
             candidate = next((item for item in recovery if item['concept_key'] == key), None)
             if candidate:
                 value['retrieval_scope'] = {'role': 'candidate_reference',
@@ -2070,7 +2288,46 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
                     # A pre-upgrade cache may still contain an old prefix. Keep
                     # current references and semantic profiles usable; do not rebuild on read.
                     value['short_summary'] = '历史摘要版本较旧，未载入观察正文；原证据按需可追溯。'
-                value = _checked_personal_context(root, conn, value, source_lookup=source_lookup)
+                value = _checked_personal_context(root, conn, value, source_lookup=source_lookup,
+                                                  teaching_formal=formal_id if compact_teaching else None,
+                                                  unmapped_source=bool(compact_teaching and source_id and not formal_id))
+                if compact_teaching and value.get('status') == 'semantic_current':
+                    from math_teaching_scope import RECORDED_VALUE, part_scope, summary_role
+                    value['summary_role'] = summary_role(value.get('short_summary'))
+                    wanted, excluded_targets = part_scope(teaching_operation)
+                    known_formals = set(re.findall(r'(?<![A-Za-z0-9])(?:GS|LA|PR)-\d+(?!\d)', value.get('short_summary', '')))
+                    if (view == 'after_attempt' and formal_id in known_formals and
+                            RECORDED_VALUE.search(value.get('short_summary', ''))):
+                        value['short_summary'] = '本题历史摘要含已解出的数值；本轮先接当前已展示的步骤。'
+                        value['next_check'] = '依当前小问与本人已展示步骤继续。'
+                        value['summary_role'] = 'scoped_result_withheld'
+                    if formal_id and known_formals and formal_id not in known_formals and value['summary_role'] == 'concept_history':
+                        value['summary_role'] = 'other_questions_named_in_concept_history'
+                    for field in ('step_evidence', 'teaching_preferences'):
+                        if not value.get(field):
+                            continue
+                        eligible = []
+                        for atom in value[field]:
+                            scope = atom.get('scope', '')
+                            if (field == 'step_evidence' and formal_id and view == 'after_attempt'
+                                    and RECORDED_VALUE.search(scope)):
+                                continue
+                            if atom.get('question_binding') in {'other_question_history','prior_question_identity_unconfirmed'}:
+                                # A dated worked example is not evidence of this
+                                # attempt. A scoped, transferable preference
+                                # may still be useful even when learned elsewhere.
+                                if re.search(r'本题|此题|该题|仅限所述题目|首答|当前选路', scope):
+                                    continue
+                            if wanted or excluded_targets:
+                                parts, excluded = part_scope(scope)
+                                if wanted & excluded or parts and (parts <= excluded_targets or wanted and not parts & wanted):
+                                    continue
+                            eligible.append(atom)
+                        if eligible:
+                            value[field] = eligible
+                        else:
+                            value.pop(field)
+                            value[field+'_status'] = 'outside_current_scope'
                 if view == 'after_attempt':
                     value = _after_attempt_personal_context(value)
                 if exam_changed and value.get('object_role') not in ('step_reference', 'conclusion_reference'):
@@ -2092,8 +2349,7 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
             alias_keys=[methods.alias_key(mid) for mid in ids]
             for start in range(0,len(alias_keys),400):
                 part=alias_keys[start:start+400]
-                placeholders=','.join('?' for _ in part)
-                found=dict(conn.execute('SELECT key,payload FROM teaching_profiles WHERE view=? AND key IN ('+placeholders+')', [view]+part))
+                found=teaching_payloads(part)
                 for alias_key in part:
                     payload=found.get(alias_key)
                     if payload is None:continue
@@ -2110,7 +2366,7 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
             if isinstance(needed,int):
                 choice_guidance=exam.choice_fill_guidance(exact_method,guarded_methods+extra_choice_methods,
                     view=view,max_bytes=needed+512,max_candidates=1)
-        frequency_brief=math_exam_context.brief_for_records(rows,view=view)
+        frequency_brief=math_exam_context.brief_for_selected_scope(rows,view=view)
         exact_method, suppressed = methods.align_formal_to_current_concept(
             exact_method, rows, query_key_groups[0] if query_key_groups else [], explicit_concepts)
         for row in rows:
@@ -2132,7 +2388,7 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
         personal_states = [{k: row.get(k) for k in ('status', 'teaching_preferences_status',
             'teaching_preferences', 'step_evidence_status', 'step_evidence',
             'reference_status', 'exam_context')} for row in rows]
-        query_version=digest(['chat-links-v9-scoped-personal-views',meta['version'],keys,view,identity,concepts,
+        query_version=digest(['scoped-teaching-history-v1' if compact_teaching else 'chat-links-v9-scoped-personal-views',meta['version'],keys,view,identity,concepts,
                               fallback_concepts,recovery,
                               explicit_concepts,max_bytes,method_states,personal_states,frequency_brief,choice_guidance])
         base={'status':'available','version':query_version,'source_version':meta['version'], 'identity':identity,
@@ -2162,17 +2418,23 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
         scope=meta.get('scope_notes',{})
         base['scope_notes']={q:scope[q] for q in concepts if q in scope} if view!='protected' else {}
         personal = method = None
+        compact_evidence = []
         if view != 'protected' and len(rows) == 1 and not recovery and not unknown and not ambiguous:
             row = rows[0]
-            if row.get('status') == 'semantic_current' and row.get('short_summary') and row.get('next_check'):
+            if row.get('status') == 'semantic_current' and (
+                    row.get('short_summary') and row.get('next_check')
+                    or compact_teaching and row.get('personal_fields_withheld')):
                 personal = {key: row[key] for key in ('concept_key', 'concept_name', 'status', 'short_summary',
-                                                     'next_check', 'personal_fields_withheld') if key in row}
+                                                     'next_check', 'summary_role', 'personal_fields_withheld') if key in row}
                 if compact_teaching:
+                    compact_evidence = _compact_teaching_evidence(row, teaching_operation)
                     method = exact_method if (exact_method or {}).get('current_concept_key') == row['concept_key'] else \
                         row.get('problem_solving')
         if teaching_methods is not None and view != 'protected' and not (recovery or unknown or ambiguous):
             # Hand the outer budget compiler the verified core before this
             # reader starts trimming provenance and larger method objects.
+            if frequency_brief:
+                teaching_methods['exam_frequency'] = math_exam_context.compact_teaching_frequency(frequency_brief)
             for row in rows:
                 if preview := _teaching_method_preview(row.get('problem_solving')):
                     teaching_methods[row['concept_key']] = preview
@@ -2184,7 +2446,9 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
             for question in value.get('questions', []):
                 formal = question.get('formal_id', '')
                 if re.fullmatch(r'(?:GS|LA|PR)-\d+', formal) and question.get('obsidian_url'):
-                    question['chat_link'] = f'{formal}（[在 Obsidian 打开](http://127.0.0.1:8765/open/{formal})）'
+                    origin = os.environ.get('STUDY_NOTES_ORIGIN', '').rstrip('/')
+                    if origin:
+                        question['chat_link'] = f'{formal}（[在 Obsidian 打开]({origin}/open/{formal})）'
             base['records'].append(value)
             base['returned'] = len(base['records'])
             base['truncated'] = len(base['records']) < len(keys)
@@ -2235,7 +2499,7 @@ def resolve(repo_root, concepts, view='protected', max_bytes=12000, known_versio
                  and row.get('reference_status') == 'stale' for row in base['records']):
             base['status'] = 'source_changed'
         slim = _low_budget_personal(base, personal, frequency_brief, max_bytes, compact_teaching=compact_teaching,
-                                    method=method)
+                                    method=method, evidence=compact_evidence)
         if slim is not None:
             return slim
         if len(canonical(base).encode())>max_bytes:

@@ -13,7 +13,7 @@ python3 "${CODEX_HOME:-$HOME/.codex}/skills/kaoyan-math-question-worker/scripts/
 ```sh
 python3 "${CODEX_HOME:-$HOME/.codex}/skills/kaoyan-math-question-worker/scripts/math_entry.py" \
   run 错题知识网络/scripts/math_teaching_context.py --repo . resolve \
-  --for-teaching --concept '当前具体知识点' --operation '当前动作' --view after_attempt --max-bytes 12000
+  --for-teaching --concept '当前具体知识点' --operation '当前动作' --view after_attempt --max-bytes 4500
 ```
 
 共享的 Study-Pro-Bridge、Study-Storage-Map 默认与数学项目并列；若分别迁移，用执行环境 `STUDY_PRO_BRIDGE_ROOT`、`STUDY_STORAGE_MAP_ROOT` 的已核实绝对路径覆盖。下列只读入口返回实际位置，Skill 中 `../Study-Pro-Bridge/...` 和 `../Study-Storage-Map/...` 示例以此为准，不假定它们永远在 Documents：
@@ -22,7 +22,7 @@ python3 "${CODEX_HOME:-$HOME/.codex}/skills/kaoyan-math-question-worker/scripts/
 python3 "${CODEX_HOME:-$HOME/.codex}/skills/kaoyan-math-question-worker/scripts/math_entry.py" paths
 ```
 
-所有 Python 命令使用当前可用的 `python3`；PDF 提取沿原入口选择有 pypdf 的解释器，必要时使用已核实的 `MATH_PDF_PYTHON`。不靠不存在的旧缓存路径运行。T9 的 `/Volumes/Study-Archive` 是本系统约定的外盘挂载入口，继续核对原 UUID 与 sentinel；它与可变用户名路径不同，不能为消除硬编码而取消卷身份保护。
+所有 Python 命令使用当前可用的 `python3`；PDF 提取沿原入口选择有 pypdf 的解释器，必要时使用已核实的 `MATH_PDF_PYTHON`。不靠不存在的旧缓存路径运行。T9 的 `/Volumes/STUDY_ARCHIVE` 是本系统约定的外盘挂载入口，继续核对原 UUID 与 sentinel；它与可变用户名路径不同，不能为消除硬编码而取消卷身份保护。
 
 Codex 状态库中的旧日志地址和原对话中的 `.codex` 附件地址由捕获入口映射到当前 `CODEX_HOME` 的同一相对位置，再按原 session 与消息边界核验；不改写原日志，不按文件时间找近似替代。任意外部附件仍须准确路径或显式缺件声明。
 

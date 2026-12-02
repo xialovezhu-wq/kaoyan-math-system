@@ -137,7 +137,7 @@ def describe(repo: Path = ROOT) -> dict:
     root = Path(repo).expanduser().resolve()
     return {"repo_root": str(root), "bridge_root": str(bridge_root(root)),
             "storage_map_root": str(storage_map_root(root)), "codex_home": str(codex_home()),
-            "python": sys.executable, "archive_root": "/Volumes/Study-Archive"}
+            "python": sys.executable, "archive_root": "/Volumes/STUDY_ARCHIVE"}
 
 
 def _stamp(path):
@@ -215,7 +215,7 @@ def check(repo: Path = ROOT) -> dict:
 
 
 def bridge_configuration_status(repo: Path) -> dict:
-    path = Path.home() / "Library/LaunchAgents/com.study-example.kaoyan-math-obsidian-bridge.plist"
+    path = Path.home() / "Library/LaunchAgents/local.study.math-obsidian-bridge.plist"
     if not path.is_file():
         return {"status": "missing", "agent": str(path)}
     try:

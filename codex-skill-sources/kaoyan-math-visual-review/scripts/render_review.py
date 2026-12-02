@@ -49,7 +49,7 @@ def image_markup(repo, reference, title):
     return f'<figure class="question"><img src="{uri}" alt="{alt}"{dimensions} loading="lazy" decoding="async"></figure>'
 
 
-def render(data, repo):
+def render(data, repo, *, legacy_reviewed=False):
     day = date.fromisoformat(data["date"])
     heading = f"{day.month} 月 {day.day} 日数学复盘"
     formulas = []
@@ -108,6 +108,51 @@ def render(data, repo):
             rows.append(f"<li><div>{label}</div>{condition}{formula}</li>")
         return '<ul class="study-list">' + "".join(rows) + "</ul>"
 
+    def view_of(card):
+        return card.get("view", "legacy_reviewed" if legacy_reviewed else "protected")
+
+    def render_basic(items, view):
+        if not items:
+            return ""
+        scripts = str(repo / "错题知识网络/scripts")
+        if scripts not in sys.path:
+            sys.path.insert(0, scripts)
+        import math_handout_groups as handouts
+        import math_basic_formulas as basic
+
+        groups, members = handouts.load(repo)
+        ids, applications, older = [], {}, []
+        for item in items:
+            key = item.get("entry_id")
+            group = groups.get(key) or members.get(key)
+            if not group or group["sheet"] not in {"Day1", "Day3", "Day4", "Day5"}:
+                if view == "legacy_reviewed":
+                    older.append(item)
+                    continue
+                raise ValueError("基本公式须引用指定讲义的条目或原组 ID：" + str(key or item.get("label", "")))
+            ids.append(key)
+            if item.get("application"):
+                applications.setdefault(key, []).append(inline(item["application"]))
+        output = []
+        if ids:
+            scope, counts = basic.frequencies(repo)
+            for group, used in handouts.select(repo, ids, ids):
+                rows = []
+                for key in group["members"]:
+                    label = escape(group["item_labels"][key])
+                    stats = counts.get(key)
+                    frequency = basic.count_label(stats["counts"],scope) if stats else "该条题数待核"
+                    use = applications.get(key, [])
+                    note = ("本步使用" + ("，" + "；".join(use) if use else "") + "。") if key in used else ""
+                    rows.append("<li>" + label + "　" + note + escape(frequency) + "</li>")
+                group_note = "".join("<p>本步使用，" + note + "</p>" for note in applications.get(group["id"], []))
+                condition = "<p>" + inline(group["note"]) + "</p>" if group.get("note") else ""
+                output.append("<section><h5>" + escape(handouts.citation(group)) + "</h5>" +
+                              handouts.display_body(repo,group) + condition + group_note + "<p>" + escape(handouts.source_label(group)) +
+                              "</p><ul>" + "".join(rows) + "</ul></section>")
+        return ((render_part("基本公式", "formulas", "".join(output)) if output else "") +
+                (render_part("旧稿参考式", "references", render_items(older, view)) if older else ""))
+
     def render_process(node):
         lines = node.get("process")
         if not isinstance(lines, list) or not lines:
@@ -140,10 +185,26 @@ def render(data, repo):
     def render_part(title, css, body):
         return f'<section class="card-part {css}"><h4>{title}</h4>{body}</section>'
 
+    def render_study_recipe(identity, view):
+        if view != "direct" or not identity:
+            return ""
+        runtime = str((Path(repo) / "错题知识网络/scripts").resolve())
+        if runtime not in sys.path:
+            sys.path.insert(0, runtime)
+        from math_teaching_visual import checked_study_recipe
+        checked = checked_study_recipe(repo, identity, view)
+        if checked is None:
+            return ""
+        source, page = checked
+        title = escape(source["title"])
+        return (f'<details class="card-part"><summary>合成图解 · {title}</summary>'
+                f'<iframe title="{escape(source["title"], quote=True)}" sandbox="allow-scripts" loading="lazy" '
+                f'width="100%" height="650" srcdoc="{escape(page.decode("utf-8"), quote=True)}"></iframe></details>')
+
     def render_card(card):
         ident = escape(card["id"])
         title = escape(card["title"])
-        view = card.get("view", "legacy_reviewed")
+        view = view_of(card)
         if view not in ("direct", "protected", "legacy_reviewed"):
             raise ValueError("复盘卡只能发布已解锁内容或受保护题面")
         if view == "protected":
@@ -179,7 +240,8 @@ def render(data, repo):
             question,
             render_part("二级结论", "conclusions", render_items(card["conclusions"], view)),
             method,
-            render_part("基本公式", "formulas", render_items(card["formulas"], view)),
+            render_basic(card.get("formulas", []), view),
+            render_study_recipe(card.get("study_recipe"), view),
             "</article>",
         ])
 
@@ -187,7 +249,7 @@ def render(data, repo):
     all_cards = [card for group in groups for card in group["cards"]]
     protected_positions = {id(card): i for i,card in enumerate(all_cards, 1)}
     card_ids = [card["id"] for card in all_cards]
-    mapped = any("process" in card["method"] for card in all_cards if card.get("view") != "protected")
+    mapped = any("process" in card["method"] for card in all_cards if view_of(card) != "protected")
     keys = [group["key"] for group in groups]
     if not card_ids or len(set(card_ids + keys + ["all", "topics"])) != len(card_ids) + len(keys) + 2:
         raise ValueError("专题或卡片标识为空或冲突")
@@ -196,9 +258,9 @@ def render(data, repo):
     for group in groups:
         key = escape(group["key"])
         title = escape(group["title"])
-        if any(card.get("view") == "protected" for card in group["cards"]):
+        if any(view_of(card) == "protected" for card in group["cards"]):
             key = "review-group-" + str(len(sections) + 1)
-            title = "待作答题面" if all(card.get("view") == "protected" for card in group["cards"]) else "复盘与待作答"
+            title = "待作答题面" if all(view_of(card) == "protected" for card in group["cards"]) else "复盘与待作答"
         cards = "\n".join(render_card(card) for card in group["cards"])
         controls.append(f'<a href="#{key}" data-filter="{key}">{title}</a>')
         sections.append(f'<section id="{key}" data-topic="{key}"><h2>{title}</h2>{cards}</section>')
@@ -223,8 +285,9 @@ def main():
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--legacy-reviewed", action="store_true", help="复现已核历史稿中没有 view 的旧卡")
     args = parser.parse_args()
-    html = render(json.loads(args.input.read_bytes()), args.repo.resolve())
+    html = render(json.loads(args.input.read_bytes()), args.repo.resolve(), legacy_reviewed=args.legacy_reviewed)
     output = args.output.resolve()
     temp = None
     try:

@@ -197,13 +197,14 @@ def main() -> int:
         "source_index": wiki / "sources/SRC-WRONGCARDS-INDEX_全量错题卡覆盖索引.md",
         "coverage_gs": wiki / "coverage/MATHWIKI-COVERAGE-GS_高等数学错题卡覆盖表.md",
         "coverage_la": wiki / "coverage/MATHWIKI-COVERAGE-LA_线性代数错题卡覆盖表.md",
+        "coverage_pr": wiki / "coverage/MATHWIKI-COVERAGE-PR_概率论与数理统计错题卡覆盖表.md",
         "matrix": wiki / "coverage/MATHWIKI-COVERAGE-MATRIX_错题卡多维编译矩阵.md",
     }
 
     formal = formal_ids(net / "错题卡")
     summaries = source_ids(summary_dir)
     source_index = row_ids(paths["source_index"])
-    coverage = row_ids(paths["coverage_gs"]) | row_ids(paths["coverage_la"])
+    coverage = row_ids(paths["coverage_gs"]) | row_ids(paths["coverage_la"]) | row_ids(paths["coverage_pr"])
     matrix = row_ids(paths["matrix"])
     clusters = cluster_index(wiki)
     generated_path = net / "生成/wrong_questions.json"
@@ -241,12 +242,13 @@ def main() -> int:
             "source_index": row_count(paths["source_index"], card_id),
             "coverage_gs": row_count(paths["coverage_gs"], card_id),
             "coverage_la": row_count(paths["coverage_la"], card_id),
+            "coverage_pr": row_count(paths["coverage_pr"], card_id),
             "matrix": row_count(paths["matrix"], card_id),
         }
         item["index_row_counts"] = counts
         item["index_identity_unique"] = (
             counts["source_index"] == 1
-            and counts["coverage_gs"] + counts["coverage_la"] == 1
+            and counts["coverage_gs"] + counts["coverage_la"] + counts["coverage_pr"] == 1
             and counts["matrix"] == 1
         )
     target_ok = all(

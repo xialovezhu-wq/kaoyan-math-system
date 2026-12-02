@@ -1,4 +1,4 @@
 interface:
   display_name: "数学正式入库与原始包归档"
-  short_description: "日终正式入库并验回摘要、备次日高频题单、交付全日复习页。"
-  default_prompt: "使用 $kaoyan-math-nightly-qa，按上海日期完成今天数学快存的正式入库和摘要验回，备好次日高频题单并在左栏打开全日交互复习页，右侧附链接。已完成部分按回执续接。"
+  short_description: "正式入库与摘要验回，次日高频五题备课及新会话，当晚纸质记忆资料打印。"
+  default_prompt: "使用 $kaoyan-math-nightly-qa，按获准范围正式入库并验回逐点摘要，按当天真实错步选好并预处理次日高频五题、建立学习会话；把二级结论、基本公式和方法制成当晚记忆资料并实际打印。"

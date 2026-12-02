@@ -2,7 +2,7 @@
 
 import argparse
 from collections import defaultdict
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import json
 import math
 from pathlib import Path
@@ -27,6 +27,8 @@ TEACHING_READBACK_BYTES = 12000
 HOLD = "DEFERRED_FORMAL_QUALITY"
 POLICY = "math-safe-projection-v1"
 MEMORY_REVIEW = "scoped-learning-memory-v1"
+POINT_REVIEW = "position-bound-point-evidence-v1"
+PERSONAL_TEXT = {"profile_overview", "profile_short_summary", "profile_progress"}
 CANDIDATE_POLICY = "source-bound-math-advice-v2"
 PROTECTED = {"题目摘要", "标准答案", "卷面解答"}
 META_SEMANTIC = {"chapter", "knowledge", "methods", "traps", "wrong_point",
@@ -148,7 +150,7 @@ def scope_bindings(qi, freeze_id, *, live):
         require(bundle, "quality_source_required:" + cid)
         manifest, _, _ = qi.validate_source_bundle_manifest(
             bundle["manifest_path"], "quality.source", expected_hash=bundle["manifest_hash"],
-            expected_date=freeze["study_date"])
+            expected_date=qi.package_study_date(event))
         conversation = manifest["files"].get("conversation") if isinstance(manifest.get("files"), dict) else None
         turns[cid] = {}
         if conversation:
@@ -202,7 +204,9 @@ def scope_value(qi, spec):
                                      "turns": sorted(projected, key=lambda item: item["sequence"]),
                                      "attachments": row["attachments"]}
     require(used == sources.keys(), "quality_capture_coverage")
-    return freeze, sources, units
+    assistant_sequences = {cid: sorted(n for n, turn in original.items() if turn["role"] == "assistant")
+                           for cid, original in turns.items()}
+    return freeze, sources, units, assistant_sequences
 
 
 def _source_file(root, row):
@@ -325,41 +329,67 @@ def local_candidates(root, frozen, *, query_vectors=None, require_semantic=False
         for row_id, old in previous.items():
             if len(relevant) >= 12:
                 break
+            if (frozen.get("point_review") == POINT_REVIEW and old.get("stable_id", "").startswith("card/")
+                    and old.get("point_review") != POINT_REVIEW):
+                continue
             if old["concept_key"] in keys and all(source_ready(row) for row in old["source_refs"]):
                 if old.get("role") not in {"formula", "conclusion", "method", "step"}:
                     continue
                 safe(old["text"])
-                rows[row_id] = {k: old[k] for k in ("text", "concept_key", "stable_id", "role", "source_refs", "input_identity")
+                rows[row_id] = {k: old[k] for k in ("text", "concept_key", "stable_id", "role", "source_refs", "input_identity", "point_review")
                                 if k in old}
                 relevant.setdefault(row_id, "history")
         pools[uid] = relevant
     return pools, rows, previous
 
 
+def extends_turn_projections(previous, proposed):
+    """Only add missing turns to an existing mechanism and its immutable Capture."""
+    if previous.keys() != proposed.keys():
+        return False
+    for uid, old in previous.items():
+        new = proposed[uid]
+        if {k:v for k,v in old.items() if k != "turns"} != {k:v for k,v in new.items() if k != "turns"}:
+            return False
+        turns = {t["sequence"]: t for t in new["turns"]}
+        if any(turns.get(t["sequence"]) != t for t in old["turns"]):
+            return False
+    return True
+
+
 def begin(qi, folder, scope, *, request=None):
     root = qi.REPO_ROOT
     folder = workspace(root, folder, create=True)
-    freeze, sources, units = scope_value(qi, scope)
+    freeze, sources, units, assistant_sequences = scope_value(qi, scope)
     run = "QMATH-" + digest([freeze["event_id"], sorted(sources)])[:40]
     frozen = {"schema": "math-quality-frozen-v1", "run_id": run, "freeze_id": freeze["event_id"],
               "freeze_sha256": freeze["content_hash"], "study_date": freeze["study_date"],
               "baseline": baseline(root), "sources": sources, "units": units}
     frozen_path = folder / "frozen.json"
-    if frozen_path.is_file():
-        before = read(frozen_path)
+    before = read(frozen_path) if frozen_path.is_file() else None
+    if before is not None:
         if "memory_review" in before:
             frozen["memory_review"] = before["memory_review"]
         if "candidate_policy" in before:
             frozen["candidate_policy"] = before["candidate_policy"]
-        require(all(before[k] == frozen[k] for k in ("run_id", "freeze_id", "sources", "units")),
-                "quality_frozen_scope_changed")
-        if before != frozen:
-            require(active(root) is None, "quality_rebase_after_write")
-            write(folder / "revisions" / ("frozen-" + digest(before) + ".json"), before, immutable=True)
+        if "point_review" in before:
+            frozen["point_review"] = before["point_review"]
+            frozen["assistant_sequences"] = assistant_sequences
+        require(all(before[k] == frozen[k] for k in ("run_id", "freeze_id", "sources"))
+                and (before["units"] == units or frozen.get("point_review") == POINT_REVIEW
+                     and extends_turn_projections(before["units"], units)), "quality_frozen_scope_changed")
     else:
         frozen["memory_review"] = MEMORY_REVIEW
         frozen["candidate_policy"] = CANDIDATE_POLICY
-    write(frozen_path, frozen)
+        frozen["point_review"] = POINT_REVIEW
+        frozen["assistant_sequences"] = assistant_sequences
+    with qi.exclusive_lock(qi.FORMAL_LOCK_PATH):
+        current = read(frozen_path) if frozen_path.is_file() else None
+        require(current == before or current == frozen, "quality_frozen_concurrent_revision")
+        if current is not None and current != frozen:
+            require(active(root) is None and not (folder / "card-apply.json").exists(), "quality_rebase_after_write")
+            write(folder / "revisions" / ("frozen-" + digest(current) + ".json"), current, immutable=True)
+        write(frozen_path, frozen)
     journal = Journal(folder, run, request=request)
     existing = folder / "candidates.json"
     if existing.is_file():
@@ -443,7 +473,9 @@ def begin(qi, folder, scope, *, request=None):
         result.update(candidate_policy=CANDIDATE_POLICY, evidence_groups=groups,
                       vector_policy={"model": MODEL["embeddings"], "dimensions": DIMENSIONS,
                                      "normalization": semantic.NORMALIZATION, "status": journal.mode})
-    write(existing, result)
+    with qi.exclusive_lock(qi.FORMAL_LOCK_PATH):
+        require(read(frozen_path) == frozen, "quality_frozen_concurrent_revision")
+        write(existing, result)
     return result
 
 
@@ -483,7 +515,7 @@ def _add_entry(entries, key, role, content, units, *, protected=False):
                     "classification": "protected" if protected else "api"}
 
 
-def draft_entries(qi, folder, frozen, draft, *, existing_basis=None, prepared_profile=None):
+def draft_entries(qi, folder, frozen, draft, *, existing_basis=None, prepared_profile=None, original_turns=None):
     """Build an exact change inventory. Only projections, never native fields, leave the host."""
     root = qi.REPO_ROOT
     add_native(root)
@@ -502,7 +534,9 @@ def draft_entries(qi, folder, frozen, draft, *, existing_basis=None, prepared_pr
             "quality_draft_coverage")
     entries, files, prospective, concept_units = {}, {}, set(), defaultdict(set)
     before_profiles = {}
+    point_evidence = {}
     card_rows = {}
+    card_labels = {}
     def difference(key, content):
         return existing_basis is None or existing_basis.get(key) != digest(content)
 
@@ -534,7 +568,8 @@ def draft_entries(qi, folder, frozen, draft, *, existing_basis=None, prepared_pr
                 old_sections = _sections(old_body)
             require((operation == "unchanged") == (actual == after) and
                     (operation == "created") == (actual is None), "quality_draft_operation_invalid")
-        for label in wrongnet.as_list(meta.get("knowledge")):
+        card_labels[fid] = wrongnet.as_list(meta.get("knowledge"))
+        for label in card_labels[fid]:
             key = native.concept_key(label)
             prospective.add(key)
             concept_units[key].update(units)
@@ -544,8 +579,13 @@ def draft_entries(qi, folder, frozen, draft, *, existing_basis=None, prepared_pr
         for key, text in _sections(body).items():
             if key == "来源依据":
                 continue
-            check(f"card/{fid}/section/{key}", "card_text", text, units, protected=key in PROTECTED,
+            position = f"card/{fid}/section/{key}"
+            check(position, "card_text", text, units, protected=key in PROTECTED,
                   prior=old_sections.get(key))
+            if frozen.get("point_review") == POINT_REVIEW and key == "可迁移结论" and position in entries:
+                entries[position]["conclusion_points"] = {
+                    native.concept_key(label): [uid for uid in units if label in frozen["units"][uid]["exact_labels"]]
+                    for label in card_labels[fid]}
         check(f"teaching/{fid}/prior", "teaching_slice", priors[fid], units)
         card_rows[fid] = {**row, "before": target["card_hash_before"], "sha256": sha(after),
                           "semantic_sha256": _semantic_card(after)}
@@ -561,8 +601,32 @@ def draft_entries(qi, folder, frozen, draft, *, existing_basis=None, prepared_pr
                   _capture_entries(frozen, ids))
         for index, row in enumerate(target["observations"], 1):
             require(row["capture_event_id"] in ids and row["concept_key"] in prospective, "quality_observation_scope")
-            check(f"observation/{fid}/{index}", "formal_observation", row,
-                  _capture_entries(frozen, [row["capture_event_id"]]))
+            position = f"observation/{fid}/{index}"
+            cid = row["capture_event_id"]
+            units = _capture_entries(frozen, [cid])
+            if frozen.get("point_review") == POINT_REVIEW:
+                require(row["concept_label"] in card_labels[fid] and row["concept_key"] == native.concept_key(row["concept_label"]),
+                        "quality_observation_not_on_target_card:" + position)
+                named = [uid for uid in units if row["concept_label"] in frozen["units"][uid]["exact_labels"]]
+                units = named or units
+            check(position, "formal_observation", row, units)
+            if frozen.get("point_review") == POINT_REVIEW:
+                from math_formal_observations import verify_turn_evidence
+                from math_pending_point_marks import application
+                require(row.get("application"), "quality_point_operation_required:" + position)
+                scope = application(row["application"], root if original_turns is not None else None)
+                if original_turns is not None:
+                    turns = original_turns[cid]
+                    verify_turn_evidence(row, [turns[n] for n in sorted(turns)])
+                point_evidence[position] = {
+                    "concept_key": row["concept_key"], "capture_id": cid, "outcome": row["outcome"],
+                    "part": scope["part"], "operation": scope["operation"], "conditions": scope["conditions"],
+                    "turns": sorted({q["sequence"] for field in ("user_evidence", "hint_evidence") for q in row[field]}),
+                }
+                if row["outcome"] == "independent_correct":
+                    last_action = max(item["sequence"] for item in row["user_evidence"])
+                    point_evidence[position]["preceding_assistant"] = [
+                        n for n in frozen["assistant_sequences"][cid] if n < last_action]
     for key in ("observations", "priors", "outcomes", "profiles"):
         if draft.get(key):
             files[draft[key]] = sha(within(folder, draft[key]).read_bytes())
@@ -594,6 +658,8 @@ def draft_entries(qi, folder, frozen, draft, *, existing_basis=None, prepared_pr
                           prior=old.get(field))
     inventory = {"entries": entries, "cards": card_rows, "files": files, "before": before,
                  "profile_sha256": digest(prepared_profile) if prepared_profile is not None else None}
+    if frozen.get("point_review") == POINT_REVIEW:
+        inventory["point_evidence"] = point_evidence
     if "profile_prior_closeout_ids" in draft:
         ids = draft["profile_prior_closeout_ids"]
         require(prepared_profile is not None and isinstance(ids, list) and len(ids) == len(set(ids)),
@@ -621,9 +687,11 @@ def _sections(body):
 def requirements(qi, folder, draft):
     folder = workspace(qi.REPO_ROOT, folder)
     frozen = read(folder / "frozen.json")
-    scope_bindings(qi, frozen["freeze_id"], live=True)
+    _, sources, turns = scope_bindings(qi, frozen["freeze_id"], live=True)
+    if frozen.get("point_review") == POINT_REVIEW:
+        require(sources == frozen["sources"], "quality_frozen_sources_changed")
     require(baseline_matches(qi.REPO_ROOT, frozen["baseline"]), "quality_baseline_changed_before_prepare")
-    inventory, profile = draft_entries(qi, folder, frozen, draft)
+    inventory, profile = draft_entries(qi, folder, frozen, draft, original_turns=turns)
     if profile is not None:
         write(folder / "prepared-profiles.json", profile)
     document = {"schema": "math-quality-requirements-v1", "draft": draft,
@@ -733,26 +801,147 @@ def _terminal_rubric(frozen, role):
     return "给定的角色及先后转述是否支持这条有限范围的裁决或记录？"
 
 
-def terminal_groups(frozen, statements, candidate, uses):
+def point_review_windows(frozen, req, statements, omissions=None):
+    """Limit a new personal finding to the exact point and projected source turns it used."""
+    windows = {}
+    if frozen.get("point_review") != POINT_REVIEW:
+        return windows
+    summarized = set()
+    for key, row in statements.items():
+        entry = req["entries"][key]
+        require(row["role"] == entry["role"] and row["classification"] == entry["classification"]
+                and row["sha256"] == entry["sha256"] and row["units"]
+                and set(row["units"]) <= set(entry["units"]), "quality_statement_source_scope:" + key)
+        if _memory_review_role(row["role"]):
+            require(row.get("local_verified") is True, "quality_full_local_memory_review_required:" + key)
+        if "conclusion_point" in row or ("conclusion_points" in entry and row.get("objective")):
+            require(isinstance(row.get("conclusion_point"), str), "quality_reusable_conclusion_point_required:" + key)
+            scoped_units = entry.get("conclusion_points", {}).get(row["conclusion_point"], [])
+            require(row.get("local_verified") is True and set(row["units"]) <= set(scoped_units),
+                    "quality_reusable_conclusion_outside_point:" + key)
+        if row["role"] == "formal_observation":
+            sources = [key]
+            if req["point_evidence"][key].get("preceding_assistant"):
+                note = row.get("independence_review")
+                require(isinstance(note, str) and bool(note.strip()), "quality_check_preceding_assistance:" + key)
+        elif row["role"] in PERSONAL_TEXT:
+            basis = row.get("point_basis")
+            require(isinstance(basis, dict), "quality_point_basis_required:" + key)
+            kind = basis.get("kind")
+            prior = basis.get("prior_sha256")
+            if prior is not None:
+                require(row["role"] in {"profile_overview", "profile_short_summary"}
+                        and prior == req["before"][key] and prior != digest(None), "quality_prior_binding:" + key)
+            if kind == "observed":
+                sources = basis.get("observations")
+                require(set(basis) <= {"kind", "observations", "prior_sha256"} and isinstance(sources, list)
+                        and sources and all(isinstance(s, str) for s in sources)
+                        and len(sources) == len(set(sources)), "quality_point_observations_required:" + key)
+                require(all(req["point_evidence"].get(s, {}).get("concept_key") == key.split("/")[1]
+                            for s in sources), "quality_other_concept_observation:" + key)
+                summarized.update(sources)
+            else:
+                require((kind == "prior" and set(basis) == {"kind", "prior_sha256"} and prior is not None)
+                        or (kind == "unobserved" and set(basis) == {"kind", "reason"}
+                            and isinstance(basis["reason"], str) and basis["reason"].strip()),
+                        "quality_point_basis_invalid:" + key)
+                sources = []
+        else:
+            continue
+        needed = {(s, n) for s in sources for n in req["point_evidence"][s]["turns"]}
+        found = set()
+        selected = []
+        for uid in row["units"]:
+            unit = frozen["units"][uid]
+            applicable = [s for s in sources if req["point_evidence"][s]["capture_id"] == unit["capture_id"]
+                          and uid in statements[s]["units"]]
+            present = {t["sequence"] for t in unit["turns"]}
+            matched = {(s,n) for s in applicable for n in req["point_evidence"][s]["turns"] if n in present}
+            require(not sources or matched, "quality_unrelated_point_unit:" + key)
+            found.update(matched)
+            shown = {n for _, n in matched}
+            for s in applicable:
+                shown.update(req["point_evidence"][s].get("preceding_assistant", ()))
+            selected.append((uid, tuple(sorted(present & shown))))
+        require(found == needed, "quality_point_turn_missing_from_scope:" + key)
+        windows[key] = tuple(selected)
+    omissions = {} if omissions is None else omissions
+    require(isinstance(omissions, dict) and omissions.keys() == req["point_evidence"].keys() - summarized
+            and all(isinstance(reason, str) and reason.strip() for reason in omissions.values()),
+            "quality_unaccounted_point_observations")
+    return windows
+
+
+def check_adopted_sources(root, frozen, statements, candidate, uses):
+    """Check only adopted references and reused prior summaries, before the first formal mutation."""
+    if frozen.get("point_review") != POINT_REVIEW:
+        return
+    checked = set()
+    for group, use in uses.items():
+        if use["action"] == "reject":
+            continue
+        match = candidate["catalog"].get(candidate["judgments"][group]["candidate"])
+        for ref in (match or {}).get("source_refs", []):
+            source = ref["path"], ref["sha256"]
+            if source not in checked:
+                _source_file(root, ref)
+                checked.add(source)
+    priors = {key: row["point_basis"]["prior_sha256"] for key, row in statements.items()
+              if row["role"] in PERSONAL_TEXT and row["point_basis"].get("prior_sha256")}
+    if not priors:
+        return
+    import math_concept_index as native
+    import math_learning_profiles as profiles
+    from math_memory_lifecycle import resolve_memory_claims
+    current = resolve_memory_claims(root, {key.split("/")[1] for key in priors}, view="direct")
+    invalidated = set(current["invalidated_concept_keys"])
+    with closing(sqlite3.connect((root / native.INDEX).resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        for key, expected in priors.items():
+            _, point, field = key.split("/")
+            require(point not in invalidated, "quality_previous_profile_evidence_corrected:" + point)
+            result = db.execute("SELECT json_extract(payload,'$.learning_profile.status') FROM concepts WHERE key=?",
+                                (point,)).fetchone()
+            require(result == ("semantic_current",), "quality_previous_profile_requires_review:" + point)
+            prior = read(root / profiles.SEMANTIC / (point + ".json"))
+            require(digest(prior.get(field)) == expected and prior.get("source_refs"), "quality_prior_changed:" + key)
+            for ref in prior["source_refs"]:
+                source = ref["path"], ref["sha256"]
+                if source not in checked:
+                    profiles.safe_source(root, ref)
+                    checked.add(source)
+
+
+def terminal_groups(frozen, statements, candidate, uses, windows=None):
+    scoped = frozen.get("point_review") == POINT_REVIEW
+    windows = windows or {}
     references = defaultdict(list)
-    for key, use in uses.items():
+    for key, use in (sorted(uses.items()) if scoped else uses.items()):
         if use["action"] in {"adopt", "revise", "keep_conditions"}:
             judgment = candidate["judgments"][key]
+            if scoped:
+                require(judgment["unit"] in statements[use["position"]]["units"],
+                        "quality_reference_outside_reviewed_units:" + use["position"])
             match = candidate["catalog"].get(judgment["candidate"])
             if match:
-                references[judgment["unit"]].append(safe(match["text"]))
+                position = use["position"] if scoped else None
+                references[(judgment["unit"], position)].append(safe(match["text"]))
     grouped = defaultdict(dict)
     for key, row in sorted(statements.items()):
         if row["classification"] == "api":
-            grouped[tuple(row["units"])][key] = row
-    for ids, group in sorted(grouped.items()):
+            ids = tuple(row["units"])
+            refs = tuple(tuple(references.get((uid, key if scoped else None), ())) for uid in ids)
+            grouped[(ids, refs, windows.get(key, ()))][key] = row
+    for (ids, refs, window), group in sorted(grouped.items()):
         context = "材料为匿名的数学证据与按顺序核过的角色转述。本人事实只凭实际学员动作。提示和讲解仅作时序证据。"
+        allowed = dict(window)
         for i, uid in enumerate(ids, 1):
             row = frozen["units"][uid]
             context += f"\n材料{i}\n" + row["query"]
-            for reference in references.get(uid, []):
+            for reference in refs[i-1]:
                 context += "\n已核参考\n" + reference
             for turn in row["turns"]:
+                if uid in allowed and turn["sequence"] not in allowed[uid]:
+                    continue
                 role = "学员" if turn["role"] == "user" else "讲解"
                 context += f"\n{role}阶段：{turn['text']}"
         keys = list(group)
@@ -768,6 +957,14 @@ def terminal_groups(frozen, statements, candidate, uses):
                 names[key] = name
                 role = group[key]["role"]
                 rubric = _terminal_rubric(frozen, role)
+                if scoped and "conclusion_point" in group[key]:
+                    rubric = ("这段文字是否只陈述一个适用于本操作的数学结论，保留必要条件、逻辑方向及例外，"
+                              "且不含个人作答、错因、提示经历、学习安排或本题特有结果？")
+                if scoped and role in PERSONAL_TEXT:
+                    kind = group[key]["point_basis"]["kind"]
+                    rubric += {"observed": "新判断须限于所引小问、操作与实际回合。",
+                               "prior": "本条仅复用已核前版，是否避免新增本轮表现或扩大适用条件？",
+                               "unobserved": "本条只应提供参考或说明缺证，是否避免对本人表现下肯定或否定判断？"}[kind]
                 predicates[name] = f"只核声明{index}。{rubric}不要求还原隐去的题面、具体数值或原话。"
             yield purpose, evidence, predicates, names
 
@@ -812,8 +1009,10 @@ def finalize(qi, folder, reviewed, *, request=None):
             # against the full local sources before requesting that decision.
             require(row.get("local_verified") is True, "quality_full_local_memory_review_required:" + key)
         statements[key] = {**row, "role": expected["role"]}
+    windows = point_review_windows(frozen, req, statements, reviewed.get("point_omissions"))
+    check_adopted_sources(qi.REPO_ROOT, frozen, statements, candidate, reviewed["uses"])
     terminal, unsupported = {}, {}
-    for purpose, evidence, predicates, names in terminal_groups(frozen, statements, candidate, reviewed["uses"]):
+    for purpose, evidence, predicates, names in terminal_groups(frozen, statements, candidate, reviewed["uses"], windows):
         used = journal.stage(purpose, "decisions", predicates, evidence=evidence)
         for key, name in names.items():
             probability = journal.verify(purpose, "decisions", name, used[name],
@@ -836,11 +1035,42 @@ def finalize(qi, folder, reviewed, *, request=None):
              "mode": journal.mode, "frozen_sha256": digest(frozen), "candidate_sha256": digest(candidate),
              "requirements_sha256": digest(req), "uses": reviewed["uses"], "statements": statements,
              "terminal": terminal}
+    if frozen.get("point_review") == POINT_REVIEW:
+        proof["point_omissions"] = reviewed.get("point_omissions", {})
     proof_sha = digest(proof)
     path = folder / ("proof-" + proof_sha + ".json")
     write(path, proof, immutable=True)
+    try:
+        from math_memory_adoption import evaluate
+        adoption = evaluate(qi.REPO_ROOT, frozen, reviewed.get("memory_use"), proof_sha256=proof_sha)
+        adoption_sha = digest(adoption)
+        adoption_path = folder / ("memory-use-" + adoption_sha + ".json")
+        write(adoption_path, adoption, immutable=True)
+        adoption_receipt = {"status": "review_ready", "path": str(adoption_path), "sha256": adoption_sha,
+                            "records": len(adoption["records"])}
+    except (ImportError, OSError, ValueError, TypeError, KeyError) as exc:
+        # The proof and formal writer do not depend on this optional derivative.
+        adoption_receipt = {"status": "unavailable", "reason": type(exc).__name__}
+    try:
+        from math_study_timing import report as study_timing, rollout_report, seal_complete_trial
+        ids = set(frozen["sources"])
+        timing = study_timing(qi.REPO_ROOT, None, limit=len(ids), capture_ids=ids,
+                              help_samples=reviewed.get("first_math_help"))
+        timing_path = folder / ("study-timing-" + digest(timing) + ".json")
+        write(timing_path, timing, immutable=True)
+        timing_receipt = {"path": str(timing_path), "timed": timing["timed"], "captures": len(ids)}
+        trial = rollout_report(qi.REPO_ROOT)
+        if trial is not None:
+            trial_path = folder / ("quick-save-trial-" + digest(trial) + ".json")
+            write(trial_path, trial, immutable=True)
+            seal_complete_trial(qi.REPO_ROOT,trial,write)
+            timing_receipt["rollout"] = {"path": str(trial_path), "regular_captures":trial["captures"],
+                                         "timed":trial["timed"], "within_30s":trial["within_30s"]}
+    except (ImportError, OSError, ValueError, TypeError, KeyError) as exc:
+        timing_receipt = {"status": "unavailable", "reason": type(exc).__name__}
     return {"status": "QUALITY_PREPARED", "proof": str(path), "proof_sha256": proof_sha,
-            "terminal_api": len(terminal), "protected": len(statements)-len(terminal)}
+            "terminal_api": len(terminal), "protected": len(statements)-len(terminal),
+            "memory_use": adoption_receipt, "study_timing": timing_receipt}
 
 
 def verify_proof(qi, proof_path, *, request=None):
@@ -862,7 +1092,8 @@ def verify_proof(qi, proof_path, *, request=None):
     require(proof["statements"].keys() == req["entries"].keys() and proof["uses"].keys() == candidates["judgments"].keys()
             and set(proof["terminal"]) == {k for k, v in req["entries"].items() if v["classification"] == "api"},
             "quality_proof_coverage")
-    for purpose, evidence, predicates, names in terminal_groups(frozen, proof["statements"], candidates, proof["uses"]):
+    windows = point_review_windows(frozen, req, proof["statements"], proof.get("point_omissions"))
+    for purpose, evidence, predicates, names in terminal_groups(frozen, proof["statements"], candidates, proof["uses"], windows):
         for key, name in names.items():
             proof_row = proof["terminal"][key]
             expected = req["entries"][key]
@@ -908,9 +1139,15 @@ def apply_cards(qi, proof_path, *, request=None):
         require(freeze["content_hash"] == frozen["freeze_sha256"], "quality_freeze_drift")
         prior = active(root)
         if prior is None:
+            if frozen.get("point_review") == POINT_REVIEW:
+                candidates = read(folder / "candidates.json")
+                require(read(folder / "frozen.json") == frozen and digest(candidates) == proof["candidate_sha256"]
+                        and read(folder / "requirements.json") == req, "quality_frozen_concurrent_revision")
             require(baseline_matches(root, frozen["baseline"]), "quality_baseline_changed_before_first_write")
             qi.verify_freeze_current(freeze, replay)
             require(not qi.freeze_formal_state_changed(freeze), "quality_formal_predecessor_drift")
+            if frozen.get("point_review") == POINT_REVIEW:
+                check_adopted_sources(root, frozen, proof["statements"], candidates, proof["uses"])
         else:
             require(prior == owner, "quality_other_writer_or_already_committed")
             qi.verify_freeze_current(freeze, replay)
@@ -1130,6 +1367,20 @@ def _contains_protected_teaching_data(value):
     return False
 
 
+def _matches_teaching_summary(row, profile, view):
+    if row.get("next_check") != profile["next_check"]:
+        return False
+    expected = profile["short_summary"]
+    if "short_summary.reference_preference" in (row.get("personal_fields_withheld") or []):
+        if view != "after_attempt":
+            return False
+        from math_learning_profiles import after_attempt_personal_suffix
+        expected = after_attempt_personal_suffix(expected, profile.get("teaching_preferences", []))
+        if expected is None:
+            return False
+    return row.get("short_summary") == expected
+
+
 def verify_native_profiles(root, profiles, versions):
     """Read fine-point summaries and verify that parent references stay withheld."""
     import math_teaching_context as teaching
@@ -1176,11 +1427,23 @@ def verify_native_profiles(root, profiles, versions):
                         and not (output.get("teaching_inputs") or {}).get("points"),
                         "quality_native_profile_protection:" + scope)
             elif not is_reference:
-                require(all(rows[0].get(field) == profile[field] for field in ("short_summary", "next_check")),
+                require(_matches_teaching_summary(rows[0], profile, view),
                         "quality_native_profile_content:" + scope)
             views[view] = {"version": output["version"], "sha256": digest(output)}
         target = references if reference_only else checked
-        target[key] = {"accepted_profile_sha256": profile["content_sha256"], "views": views}
+        report = {"accepted_profile_sha256": profile["content_sha256"], "views": views}
+        if not reference_only:
+            budget = teaching.TEACHING_BYTE_BUDGET
+            daily = teaching.resolve_teaching_concepts(root, [key], "after_attempt", budget, teaching_turn=True)
+            rows = daily.get("records") or []
+            require(daily.get("source_version") == versions["version"] and daily.get("view") == "after_attempt"
+                    and len(rows) == 1 and rows[0].get("concept_key") == key
+                    and rows[0].get("status") == "semantic_current"
+                    and _matches_teaching_summary(rows[0], profile, "after_attempt"),
+                    "quality_daily_profile_readback:" + key)
+            report["daily_teaching"] = {"budget": budget, "sha256": digest(daily),
+                                        "fields": sorted(rows[0]), "version": daily["version"]}
+        target[key] = report
     return {"source_version": versions["version"], "formal_version": versions["formal_version"],
             "profiles": checked, **({"reference_only_profiles": references} if references else {})}
 
@@ -1204,6 +1467,17 @@ def _recover_completed(root, folder):
 
 
 def reconcile(qi, folder):
+    result = _reconcile_native(qi, folder)
+    if (qi.REPO_ROOT / ".private/math-prestudy/sessions").is_dir():
+        add_native(qi.REPO_ROOT)
+        from math_prestudy_closeout import after_reconcile
+        linked = after_reconcile(qi.REPO_ROOT, Path(folder))
+        if linked["status"] != "no_linked_session":
+            return {**result, "prestudy": linked}
+    return result
+
+
+def _reconcile_native(qi, folder):
     root = qi.REPO_ROOT
     folder = workspace(root, folder)
     complete = folder / "complete.json"
@@ -1224,6 +1498,10 @@ def reconcile(qi, folder):
     require(not health["plan"]["global_gate"]["residual"], "quality_archive_or_locator_pending")
     profile_events = closeout_ids | set(req.get("profile_predecessors", {}))
     profiles = _verify_profile_accept(qi, folder, req, profile_events)
+    final_postcommit = None
+    if (root / ".private/math-prestudy/sessions").is_dir():
+        from math_prestudy_closeout import ensure_final_refresh
+        final_postcommit = ensure_final_refresh(root, frozen, closeout["event_id"], profiles)
     for card in closeout["formal_results"]:
         row = req["cards"][card["formal_id"]]
         current = _card(root, card["formal_id"], row["path"]).read_bytes()
@@ -1262,23 +1540,29 @@ def reconcile(qi, folder):
         objective[key] = {**row, **origin, "vector_key": vkey}
     import math_concept_index as native
     for position, row in proof["statements"].items():
-        if not row.get("objective"):
+        scoped_conclusion = frozen.get("point_review") == POINT_REVIEW
+        if not (row.get("conclusion_point") if scoped_conclusion else row.get("objective")):
             continue
         match = re.fullmatch(r"card/([^/]+)/section/可迁移结论", position)
         if match is None or position not in proof["terminal"]:
             continue
         fid = match[1]
         card = req["cards"][fid]
-        meta, _ = _card_parts((root / card["path"]).read_bytes())
         close = next(x for x in closeout["formal_results"] if x["formal_id"] == fid)
         vec = proof["terminal"][position]
-        for label in meta.get("knowledge", []):
-            concept = native.concept_key(label)
+        if scoped_conclusion:
+            concepts = [row["conclusion_point"]]
+        else:
+            meta, _ = _card_parts((root / card["path"]).read_bytes())
+            concepts = [native.concept_key(label) for label in meta.get("knowledge", [])]
+        for concept in concepts:
             key = "h-" + digest([concept, fid, position])[:24]
             objective[key] = {"text": row["text"], "concept_key": concept, "stable_id": position,
                               "role": "conclusion", "source_refs": [{"path": card["path"], "sha256": close["card_hash_after"]}],
                               "workspace": str(folder), "run_id": proof["run_id"], "mode": "live",
                               "purpose": "final", "use": vec["embedding"], "vector_key": vec["vector_key"]}
+            if frozen.get("point_review") == POINT_REVIEW:
+                objective[key]["point_review"] = POINT_REVIEW
     evidence = {"schema": PRIVATE_SCHEMA, "run_id": proof["run_id"], "proof_sha256": digest(proof),
                 **versions, "closeout_ids": sorted(closeout_ids), "closeout_sha256": closeout["content_hash"],
                 "cards": {x["formal_id"]: x["card_hash_after"] for x in closeout["formal_results"]},
@@ -1298,6 +1582,8 @@ def reconcile(qi, folder):
                 "coverage": {"target_count": len(proof["statements"]), "verified": len(proof["terminal"]),
                              "protected": len(proof["statements"]) - len(proof["terminal"]),
                              "missing": [], "legacy_source_gaps": []}}
+    if final_postcommit:
+        evidence["prestudy_final_postcommit"] = final_postcommit
     sha256 = digest(evidence)
     result = {key: value for key, value in marker.items() if key not in ("publication_event_id", "source_commit")}
     result.update(status="VERIFIED_CURRENT", native_event_id=closeout["event_id"],

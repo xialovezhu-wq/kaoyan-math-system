@@ -5,7 +5,7 @@ Quick-package paths are provenance only. A formal Obsidian page may retain the s
 For each exact manifest and formal-ID set:
 
 1. Run `display_assets.py plan` and persist its JSON outside the immutable package.
-2. Review the deterministic roles and exact authorization; Sol may choose display intent, never an arbitrary target path.
+2. Review the deterministic roles and exact authorization; the owning agent may choose display intent, never an arbitrary target path.
 3. Run `display_assets.py publish --plan-file ... --authorization ...`.
 4. Require stable-file hash equality, managed embed reread, bridge snapshot membership, zero forbidden formal binary references and the closure receipt.
 5. Run `math_formal_lint.py` only after the closure exists.
@@ -15,4 +15,4 @@ Question/source images are practice-safe. Solution, explanation, reference and u
 
 Cleanup is fail-closed. If stable copy, Markdown CAS, embed reread, bridge membership or formal-reference scan fails, keep the complete local package and resume only `pending_component=display_assets`. Never replay formal apply.
 
-For historical broken references, use `historical-preview` first. Apply requires the exact preview authorization and `--apply`; run GS-908 as a single-card canary before any barrier batch. The repair tool may copy exact verified T9 bytes and update image references only. It must not change formal semantics, rebuild, rollback, Wiki semantics, `.base`, or T9 bytes.
+For historical broken references, use `historical-preview` first. Apply requires the exact preview authorization and `--apply`; run GS-274518 as a single-card canary before any barrier batch. The repair tool may copy exact verified T9 bytes and update image references only. It must not change formal semantics, rebuild, rollback, Wiki semantics, `.base`, or T9 bytes.

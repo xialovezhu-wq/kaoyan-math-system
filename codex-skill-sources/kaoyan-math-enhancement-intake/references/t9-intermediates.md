@@ -4,7 +4,7 @@
 
 ## 开始即使用 T9
 
-工作根目录是 `${MATH_COLD_ROOT}/`。调用仓库 `错题知识网络/scripts/math_workflow_storage.py init --date YYYY-MM-DD --batch-id 实际批次或准备ID`，使用返回的 workspace 与 temp_directory。此入口核对 T9 sentinel、卷 UUID、挂载点和可写性；磁盘不可用时保留现状并报告，不回退系统盘，也不创建假的挂载目录。
+工作根目录是 `/Volumes/STUDY_ARCHIVE/math/work/`。调用仓库 `错题知识网络/scripts/math_workflow_storage.py init --date YYYY-MM-DD --batch-id 实际批次或准备ID`，使用返回的 workspace 与 temp_directory。此入口核对 T9 sentinel、卷 UUID、挂载点和可写性；磁盘不可用时保留现状并报告，不回退系统盘，也不创建假的挂载目录。
 
 输入/输出 ZIP、提示词、下载原件的工作副本、解压树、网页历史副本、inventory/plan、格式适配副本、草稿、合并稿、payload、工作脚本、备份、日志和检查报告都放在本次 T9 目录。各命令输出和 `TMPDIR` 指向该目录；不再用仓库 `planning/`、`网页交付/` 或 `/tmp` 存这些中间成果。
 

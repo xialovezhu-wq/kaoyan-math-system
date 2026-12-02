@@ -2,15 +2,17 @@
 
 仅当前会话没有可读日志，或显式补充同一次已保存事件时使用。不得为普通单题改用本路线。
 
+Codex和Claude Code原生日志均由capture_current_math.py支持。Claude平台、缺少hook定位、尚未落盘的消息或一次读取失败，不是改用人工拼接会话的理由：先复用精确session/context/消息UUID，按入口错误修正或等待落盘。无法证实本题原文边界时保留缺项，不按模型记忆重建对话。历史“Claude只能人工stage+record”的笔记已被当前入口取代。
+
 ### Manual fallback
 
 Use the payload steps below only when the current task has no readable rollout, exact boundaries cannot be established, or a same-episode supplement requires the existing supplemental contract. Preserve the complete dialogue; do not drop a missing image-only message or silently substitute a summary to use the fast path.
 
-Before freezing the package, check the current handoff: when the user closes the question and requests quick intake, the question-worker must first display its concise `卷面写法` if the complete problem can be solved and checked and no explicit answer-protection or save-only instruction remains. If it is missing, complete that question-worker step in the foreground before returning here; do not proceed straight to `stage-source` merely because the last teaching turn was a local explanation or no user final number was supplied. The displayed solution remains assistant evidence, not proof of independent user mastery. Missing conditions, explicit answer protection, or an explicitly unfinished/save-only request keep the evidence-only route.
+Quick intake saves the current complete evidence directly. A `卷面写法` is optional and is displayed only when the user explicitly requests it; completing a question or requesting quick intake does not trigger one. Do not generate a missing write-up or finish solving a problem as a prerequisite to `stage-source`. An existing displayed solution remains assistant evidence, not proof of independent user mastery.
 
 Create one compact stage payload with `apply_patch` under `/private/tmp`. Include every user and assistant turn related to this question in original order. Do not summarize, trim, rewrite, keep only first/last turns, or omit later correction rounds.
 
-When `kaoyan-math-question-worker` has already surfaced a math-first `卷面写法` before a synchronized quick-intake handoff, preserve that exact assistant turn verbatim in `conversation`. Do not generate a write-up inside this intake Skill, and do not summarize, expand, reformat or replace the displayed version with a second version. If no authorized completed write-up exists because the question is unresolved or answer-protected, preserve the current evidence only.
+When `kaoyan-math-question-worker` has already surfaced a math-first `卷面写法` before a synchronized quick-intake handoff, preserve that exact assistant turn verbatim in `conversation`. Do not generate a write-up inside this intake Skill, and do not summarize, expand, reformat or replace the displayed version with a second version. If no completed write-up exists, omit the solution_text artifact and preserve the current evidence directly.
 
 Raw conversation text and solution_text attachments are evidence, not structured routing metadata. Preserve solution_text as the exact original UTF-8 bytes, including CRLF and leading/trailing whitespace; do not normalize it. Preserve conversation text verbatim even when the user pasted a local absolute path or the mathematics contains a drive-like LaTeX fragment such as `S:\quad`; do not redact or rewrite those turns. The local-path prohibition still applies to structured `source` identities, Capture target/thread fields, and every durable locator. Artifact `path` may be an absolute temporary input only because `stage-source` immediately copies and hash-binds it under the repository package; the manifest stores the repository-relative copy.
 
@@ -69,7 +71,7 @@ Create a second compact payload with `apply_patch`:
   "study_date": "YYYY-MM-DD",
   "target": {
     "kind": "formal_card",
-    "formal_id": "GS-900",
+    "formal_id": "GS-674098",
     "source_locator": null,
     "source_hash_before": null
   },
@@ -101,4 +103,3 @@ Success requires `recorded` or identical-evidence `noop`, `capture_schema_versio
 The initial event ID remains stable for attempt plus target identity; a same-episode supplemental event also binds its original Capture and new package ID. Same identity and same bytes is a noop; changed bytes fail closed. If package staging succeeds but Capture fails, retain the immutable local package and retry the same Capture once. After one failure, return the package and payload identities without claiming success.
 
 Outside the live path, `quick_intake.py verify --date YYYY-MM-DD` replays the ledger and rehashes legacy bundles plus v3 package files.
-

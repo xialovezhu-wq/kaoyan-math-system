@@ -27,7 +27,7 @@ PUBLICATION_SCRIPT = math_runtime_paths.bridge_root(ROOT) / "study_publication.p
 RECEIPTS = Path("数学一回滚复习系统/正式提交后续")
 COMPONENTS = ("local_refresh", "concept_index", "formula_projection", "concept_pages",
               "personal_record_scopes", "user_utterances", "retrieval_backend", "pending_memory",
-              "global_vectors", "study_recipes")
+              "global_vectors", "study_recipes", "personal_recall")
 SUCCESS = {"ready", "noop", "refreshed", "published"}
 HEX = re.compile(r"[0-9a-f]{64}")
 OPAQUE = re.compile(r"(?:MFI-CLOSE|SCORE|CONCEPT-REVIEW|MATH-PROFILE-MAINT|MATH-DERIVED|MATH-ENGINEERING)-[0-9a-f]{16,64}")
@@ -353,6 +353,10 @@ def run_after_commit(
         record["concept_index"] = {key: concept_index.get(key) for key in
                                    ("status", "version", "index_path", "concept_count", "record_count",
                                     "projection_mode", "recomputed_concept_count", "retained_concept_count", "full_reason", "table_deltas")}
+        if "personal_recall" in concept_index:
+            record["personal_recall"] = concept_index["personal_recall"]
+            if "personal_recall" not in required:
+                required.append("personal_recall")
         if event.get("event_type") in {"closeout", "concept_review"}:
             try:
                 import math_formula_cards
@@ -410,8 +414,22 @@ def run_after_commit(
         record['pending_memory'] = {'status':'pending','reason':str(exc),'formal_replay_allowed':False}
     local_ready = (record["local_refresh"]["status"] == "refreshed"
                    and record["concept_index"]["status"] in {"ready", "noop"}
+                   and record.get("personal_recall", {}).get("status", "ready") in {"ready","noop"}
                    and record.get("concept_pages", {}).get("status") != "failed")
     generation = record["concept_index"].get("version")
+    if local_ready and (root/".private/math-prestudy/sprint/index.sqlite3").is_file():
+        from math_sprint.build import build as refresh_sprint
+        try:
+            record["sprint_review"]=refresh_sprint(root,changed_only=True)
+        except (OSError,ValueError,RuntimeError,sqlite3.Error) as exc:
+            record["sprint_review"]={"status":"pending","reason":str(exc),"recovery":"sprint build","formal_replay_allowed":False}
+    if (closeout and local_ready and identities and (root/".private/math-prestudy/basic-formulas.sqlite3").is_file()
+            and record.get("sprint_review",{}).get("status")!="pending"):
+        try:
+            from build_math_basic_formulas import build as prepare_basic_formulas
+            record["specified_formulas"]={"status":"ready","version":prepare_basic_formulas(root)["version"]}
+        except (OSError,ValueError,RuntimeError,sqlite3.Error) as exc:
+            record["specified_formulas"]={"status":"pending","reason":str(exc),"formal_replay_allowed":False}
     old_vectors = (previous or {}).get("global_vectors")
     if not refresh_global_vectors and old_vectors and old_vectors.get("source_version") == generation:
         record["global_vectors"] = dict(old_vectors)
@@ -449,6 +467,11 @@ def run_after_commit(
         record["status"] = "completed_local"
     else:
         record["status"] = "completed" if status == "PUBLISHED" else "local_updated_cloud_pending"
+    if refresh_all_profiles and refresh_global_vectors and local_ready and record["global_vectors"].get("status") in {"ready","noop"}:
+        record["profile_final_refresh"] = {"event":event_id,"generation":generation,
+                                           "all_profiles":True,"global_vectors":True}
+    elif (previous or {}).get("profile_final_refresh", {}).get("generation") == generation and generation:
+        record["profile_final_refresh"] = previous["profile_final_refresh"]
     save_handoff(root, record, previous)
     return {**record, "postcommit_receipt_path": path.relative_to(root).as_posix()}
 

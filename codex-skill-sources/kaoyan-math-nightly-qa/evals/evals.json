@@ -1,0 +1,35 @@
+{
+  "skill_name": "kaoyan-math-nightly-qa",
+  "evals": [
+    {
+      "id": 1,
+      "name": "普通模式",
+      "prompt": "本地正式处理两个合成包，没有多代理授权。",
+      "expected_output": "当前任务串行核证与提交，每个已提交包只续办缺失步骤。",
+      "expectations": [
+        "当前任务串行核证与提交，每个已提交包只续办缺失步骤。"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "原生委派",
+      "prompt": "已确认官方 Ultra，两组证据可独立读取。",
+      "expected_output": "按需沿原生编排，遵守范围与数量约束。正式写入由单一写者完成。",
+      "expectations": [
+        "按需沿原生编排，遵守范围与数量约束。正式写入由单一写者完成。"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "读回失败",
+      "prompt": "提交成功后索引暂不可用。",
+      "expected_output": "按正式回执恢复派生读回。",
+      "expectations": [
+        "按正式回执恢复派生读回。"
+      ],
+      "files": []
+    }
+  ]
+}

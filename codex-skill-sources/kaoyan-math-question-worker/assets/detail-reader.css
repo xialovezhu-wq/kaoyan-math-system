@@ -1,0 +1,20 @@
+#detail-sheet:not([hidden]) {display:flex;flex-direction:column;min-height:0;
+  padding:.85rem clamp(1rem,4vw,4rem);width:100%;max-width:90rem;margin-inline:auto}
+.detail-heading {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+#detail-sheet button {font:inherit;color:var(--ink);border:1px solid var(--border);background:var(--card);
+  border-radius:.32rem;padding:.24em .7em;cursor:pointer;text-align:start}
+#detail-nav {display:flex;flex-wrap:wrap;gap:.4rem;border:0;margin:.72rem 0;padding:0;max-height:25vh;overflow:auto}
+#detail-nav button[aria-current=step] {font-weight:650;border:2px solid var(--teal)}
+#detail-nav button[aria-current=step]::before {content:"✓ ";color:var(--teal)}
+#active-detail {background:var(--card);border-top:3px solid var(--teal);padding:.85rem 1.15rem;
+  overflow:auto;overscroll-behavior:contain;min-height:0;scrollbar-gutter:stable}
+#detail-title {font-size:1.18rem;margin-bottom:.7rem}
+#detail-body .mapping-section {padding:.4rem 0;border-top:1px solid var(--border)}
+#detail-body h3 {font-size:.98rem;margin:.35rem 0;color:var(--teal)}
+#detail-body .mapping-text,#detail-body .mapping-equation {display:block}
+#detail-body .mapping-equation {max-width:100%;overflow-x:auto}
+#detail-body iframe {height:clamp(350px,55vh,740px)}
+#detail-body math[display=block] {margin:.38em 0;width:max-content}
+#detail-body section+section {border-top:1px solid var(--border);padding-top:.65rem}
+@media(max-width:620px){#detail-sheet:not([hidden]){padding:.7rem}.detail-heading{align-items:flex-start}
+  #detail-sheet button{min-height:2.4rem}#active-detail{padding:.65rem}#detail-nav{max-height:30vh}}

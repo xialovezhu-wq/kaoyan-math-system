@@ -1,4 +1,4 @@
 interface:
-  display_name: "数学A知识板块分包"
-  short_description: "按知识主题和体量拆分完整快速包，供网页并发增强，保留共同快照。"
-  default_prompt: "使用 $kaoyan-math-web-bundle 把今天待处理的数学快速包按知识板块拆成多个网页A输入ZIP。"
+  display_name: "数学 A 本地分片"
+  short_description: "盘点待处理集合并按板块内部组织，兼容指定外发"
+  default_prompt: "使用 $kaoyan-math-web-bundle，查明待补的数学 Capture，按板块在本地组织并把正式任务交原生写者。"

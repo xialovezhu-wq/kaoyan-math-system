@@ -24,6 +24,7 @@ import wrongnet
 import math_exam_context
 
 SCHEMA = "math-concept-index-v1"
+SOURCE_IDENTITY_POLICY = "printed-identity-nonempty-v1"
 ATOMIC_OBSERVATION_IMPLEMENTATION = 16
 IMPLEMENTATION = ATOMIC_OBSERVATION_IMPLEMENTATION
 BASE = Path("错题知识网络")
@@ -191,6 +192,13 @@ def build_index(repo_root: str | Path, affected_ids: list[str] | None = None, *,
             result = _build(root, conn, affected_ids, force_full=force_full)
             import math_memory_projection
             math_memory_projection.record_ready(root, conn, result['version'])
+            import math_personal_recall as recall
+            if (root / recall.WORDING).is_file() or (root / recall.DB).is_file():
+                try:
+                    result['personal_recall'] = recall.refresh(root, expected_version=result['version'])
+                except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
+                    result['personal_recall'] = {'status':'pending','reason':str(exc),
+                                                 'recovery':'math_personal_recall.py refresh','formal_replay_allowed':False}
             return result
         finally:
             conn.close()
@@ -199,7 +207,7 @@ def build_index(repo_root: str | Path, affected_ids: list[str] | None = None, *,
 def _build(root: Path, conn: sqlite3.Connection, affected_ids: list[str] | None, *, force_full: bool = False) -> dict:
     import math_memory_projection as projection
     previous = dict(conn.execute("SELECT key,value FROM meta"))
-    if not force_full:
+    if not force_full and previous.get('source_identity_policy') == canonical(SOURCE_IDENTITY_POLICY):
         unchanged = projection.unchanged_receipt(root, conn, previous, affected_ids)
         if unchanged is not None:
             return unchanged
@@ -675,7 +683,11 @@ def _build(root: Path, conn: sqlite3.Connection, affected_ids: list[str] | None,
         text = str(identity.get('source') or '')
         ids.update(re.findall(r'(?<![A-Za-z0-9])[0-9]{5,}(?![A-Za-z0-9])', text))
         ids.update(re.findall(r'(?i)(?<![A-Za-z0-9])ID\s*[:：]\s*([A-Za-z0-9_-]+)', text))
-        source_identities.update((identity,fid,source['path']) for identity in ids)
+        # Imports contain both YAML null and quoted 'null'. Neither denotes a
+        # printed question, including when it came from an 'ID:' source label.
+        for printed in ids:
+            if printed.strip().casefold() not in {'', '~', 'null'}:
+                source_identities.add((printed, fid, source['path']))
     observed = sorted(cards)
     generated = _json_rows(store_text.get(str(STORES[4]), ""), ".json")
     generated_ids = sorted({str(row.get("id", row.get("meta", {}).get("id", ""))) for row in generated
@@ -695,7 +707,8 @@ def _build(root: Path, conn: sqlite3.Connection, affected_ids: list[str] | None,
                              for fid in sorted(cards) if not records[fid]["labels"]],
                 "ignored_files": ignored}
     source_hashes = {p: s["sha256"] for p, s in sorted(sources.items())}
-    version = digest({"schema": SCHEMA, "implementation": IMPLEMENTATION, "sources": source_hashes, "records": records,
+    version = digest({"schema": SCHEMA, "implementation": IMPLEMENTATION, "source_identity_policy": SOURCE_IDENTITY_POLICY,
+                      "sources": source_hashes, "records": records,
                       "names": {k: sorted(v) for k, v in names.items()}, "teaching_profiles":sorted(hot_profiles)})
     stamps = {str(rel): _stamp(root / rel) for rel in HOT_STORES}
     # macOS may attach metadata to a freshly generated learning page after its
@@ -734,7 +747,8 @@ def _build(root: Path, conn: sqlite3.Connection, affected_ids: list[str] | None,
                "full_reason": "explicit_full_repair" if force_full else "initial_or_implementation_change" if not compatible else
                               "shared_registry_or_alias_change" if registry_changed else None}
     with conn:
-        metadata = {"schema": SCHEMA, "implementation": IMPLEMENTATION, "version": version, "receipt": receipt,
+        metadata = {"schema": SCHEMA, "implementation": IMPLEMENTATION, "source_identity_policy": SOURCE_IDENTITY_POLICY,
+                    "version": version, "receipt": receipt,
                            "directories": directories, "store_stamps": stamps,
                            "query_directories": projection.query_directories(root),
                            "maintenance_guard": projection.maintenance_guard(root),

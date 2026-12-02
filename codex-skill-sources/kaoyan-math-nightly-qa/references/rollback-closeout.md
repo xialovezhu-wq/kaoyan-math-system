@@ -1,6 +1,6 @@
 # Targeted Rollback Closeout
 
-Use rollback only when the final Sol decision and frozen evidence require a wrong, recurrence or eligible high-priority review update.
+Use rollback only when the owning agent's final decision and frozen evidence require a wrong, recurrence or eligible high-priority review update.
 
 Preview the current formal ID with `scheduler.py upsert-wrongnet --id FORMAL-ID --date YYYY-MM-DD --dry-run`, adding `--expect-recurrence` for a verified recurrence. Apply the same command without `--dry-run` only after the preview matches the current formal-card source version and intended occurrence.
 

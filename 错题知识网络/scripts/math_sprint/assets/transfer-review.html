@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>以点概面 · 数学冲刺</title>
+    <link rel="stylesheet" href="/math/sprint/katex.min.css" />
+    <script src="/math/sprint/katex.min.js"></script>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #203634;
+        --teal: #20564d;
+        --paper: #f5f5ef;
+        --card: #fffef9;
+        --rule: #c9d3c8;
+        --dim: #52645d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.62 -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          sans-serif;
+      }
+      header,
+      footer {
+        background: #fafaf5;
+        border-block: 1px solid var(--rule);
+      }
+      header {
+        padding: 14px max(3vw, 20px);
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        flex-wrap: wrap;
+      }
+      header b,
+      .eyebrow,
+      dt {
+        color: #176c65;
+        font-weight: 650;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1,
+      h3 {
+        font-family: "Songti SC", "Noto Serif CJK SC", serif;
+      }
+      h1 {
+        font-size: 29px;
+        line-height: 1.3;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 16px 0 8px;
+      }
+      h3 {
+        font-size: 24px;
+        line-height: 1.42;
+      }
+      select,
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      select,
+      button {
+        background: var(--card);
+        border: 1px solid var(--rule);
+        border-radius: 5px;
+        padding: 6px 12px;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #137a72;
+        outline-offset: 2px;
+      }
+      header label:first-of-type {
+        margin-left: auto;
+      }
+      header label {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      header select {
+        max-width: min(33vw, 415px);
+        font-size: 15px;
+      }
+      main {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 12px clamp(18px, 3vw, 50px) 36px;
+      }
+      .card,
+      details.source {
+        border: 1px solid var(--rule);
+        background: var(--card);
+        border-radius: 7px;
+        padding: 15px 19px;
+      }
+      .source summary {
+        font-weight: 650;
+      }
+      .source .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 26px;
+        margin: 12px 0 3px;
+      }
+      .original {
+        max-width: 100%;
+        max-height: 260px;
+        object-fit: contain;
+        object-position: left center;
+        display: block;
+      }
+      .source img {
+        max-height: 210px;
+      }
+      .eyebrow {
+        font-size: 13px;
+      }
+      .note,
+      small {
+        color: var(--dim);
+        font-size: 14px;
+      }
+      .evidence {
+        border-left: 3px solid #abc3b4;
+        padding: 3px 11px;
+        margin: 5px 0 8px;
+        color: #3f544c;
+        white-space: pre-line;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: minmax(230px, 31%) minmax(0, 1fr);
+        align-items: start;
+        gap: 14px;
+      }
+      .tabs {
+        display: grid;
+        gap: 6px;
+      }
+      .tabs button {
+        text-align: left;
+        padding: 8px 13px;
+        line-height: 1.35;
+      }
+      .tabs button small {
+        display: block;
+        margin-top: 4px;
+        font-size: 12px;
+      }
+      .tabs button[aria-selected="true"] {
+        background: var(--teal);
+        color: white;
+        border-color: var(--teal);
+      }
+      .tabs button[aria-selected="true"] small {
+        color: #deebe2;
+      }
+      .numbers {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 2px 18px;
+        background: #edf1e7;
+        border-radius: 5px;
+        padding: 9px 13px;
+        margin: 10px 0;
+        font-size: 14px;
+      }
+      .numbers dd {
+        margin: 0;
+      }
+      .practice {
+        border-block: 1px solid var(--rule);
+        padding: 12px 0;
+        margin: 12px 0;
+      }
+      .practice button {
+        border: none;
+        width: 100%;
+        text-align: left;
+        padding: 0;
+      }
+      .practice button .head {
+        color: #176c65;
+        font-weight: 650;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .head span:last-child {
+        font-size: 13px;
+      }
+      .stem {
+        margin: 8px 0;
+        white-space: pre-line;
+        overflow-x: auto;
+      }
+      .katex-display {
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding-block: 3px;
+      }
+      .section {
+        margin: 10px 0;
+      }
+      .section b {
+        display: block;
+        font-size: 14px;
+        color: var(--teal);
+      }
+      a {
+        color: var(--teal);
+      }
+      summary {
+        color: var(--teal);
+      }
+      details.sub {
+        margin: 9px 0;
+        padding: 5px 0;
+      }
+      .sub li {
+        margin-block: 4px;
+      }
+      .filters {
+        margin: 12px 0;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .filters button {
+        font-size: 14px;
+      }
+      .filters [aria-pressed="true"] {
+        background: #dce8db;
+        border-color: #6d9684;
+      }
+      .pager {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        margin: 14px 0;
+      }
+      .pager button:disabled {
+        opacity: 0.38;
+      }
+      .notice {
+        min-height: 1.3em;
+        font-size: 13px;
+        color: var(--teal);
+      }
+      footer {
+        padding: 8px max(3vw, 20px);
+        font-size: 13px;
+        color: var(--dim);
+      }
+      dialog {
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        max-width: min(1000px, 95vw);
+        max-height: 90dvh;
+        color: var(--ink);
+        background: var(--card);
+      }
+      dialog::backdrop {
+        background: #24342c77;
+      }
+      dialog img {
+        max-width: 100%;
+        max-height: 70vh;
+      }
+      .worklist {
+        columns: 2;
+        column-gap: 40px;
+      }
+      .worklist li {
+        break-inside: avoid;
+      }
+      .worklist button {
+        border: 0;
+        padding: 2px;
+        color: var(--teal);
+        text-align: left;
+      }
+      @media (max-width: 740px) {
+        header label:first-of-type {
+          margin: 0;
+        }
+        header select {
+          max-width: 75vw;
+        }
+        .board,
+        .source .cols {
+          display: block;
+        }
+        .tabs {
+          grid-template-columns: 1fr 1fr;
+          margin-bottom: 12px;
+        }
+        .numbers {
+          grid-template-columns: auto 1fr;
+        }
+        .worklist {
+          columns: 1;
+        }
+        .original {
+          max-height: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>数学冲刺复盘</b>
+      <h1 id="heading">以点概面</h1>
+      <label
+        >复习专题
+        <select id="topic"></select></label
+      ><label
+        >来源原题
+        <select id="origin"></select></label
+      ><button id="directory">题单目录</button>
+    </header>
+    <main id="main"><p id="loading">正在读取题单…</p></main>
+    <footer id="footer"></footer>
+    <dialog id="dialog">
+      <button id="close">关闭</button>
+      <div id="inside"></div>
+    </dialog>
+    <script>
+      "use strict";
+      const $ = (s) => document.querySelector(s),
+        day = new URLSearchParams(location.search).get("date") || location.pathname.slice(-10);
+      const el = (tag, cls = "", txt = "") => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        e.textContent = txt;
+        return e;
+      };
+      function maths(text) {
+        const wrap = el("div", "stem");
+        const reg = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+)\$/g;
+        let start = 0;
+        for (const m of text.matchAll(reg)) {
+          wrap.append(document.createTextNode(text.slice(start, m.index)));
+          const p = el(m[1] || m[2] ? "div" : "span");
+          katex.render(m[1] || m[2] || m[3] || m[4], p, {
+            displayMode: !!(m[1] || m[2]),
+            throwOnError: false,
+            trust: false,
+          });
+          wrap.append(p);
+          start = m.index + m[0].length;
+        }
+        wrap.append(document.createTextNode(text.slice(start)));
+        return wrap;
+      }
+      function stem(q, part) {
+        if (part && q.part_surfaces?.[part]) {
+          q = { ...q, statement: q.part_surfaces[part], images: q.part_images?.[part] || [] };
+        }
+        const box = el("div");
+        let live = q.images.length;
+        if (!live) box.append(maths(q.statement));
+        for (const id of q.images) {
+          const i = el("img", "original");
+          i.alt = q.label + " 原题";
+          i.src = "/math/sprint/transfer-image?" + new URLSearchParams({ date: day, id });
+          i.onerror = () => {
+            i.remove();
+            if (!--live) box.append(maths(q.statement));
+          };
+          box.append(i);
+        }
+        return box;
+      }
+      function section(title, t) {
+        const d = el("div", "section");
+        d.append(el("b", "", title), maths(t));
+        return d;
+      }
+      function detail(title) {
+        const d = el("details", "sub");
+        d.append(el("summary", "", title));
+        return d;
+      }
+      function modal(content) {
+        $("#inside").replaceChildren(content);
+        if (!$("#dialog").open) $("#dialog").showModal();
+      }
+      $("#close").onclick = () => $("#dialog").close();
+      let P,
+        S,
+        oi = 0,
+        ti = 0,
+        fi = 0;
+      const origin = () => P.origins[oi],
+        topics = () => [...new Set(origin().points.flatMap((p) => p.topics))];
+      function matchesForm(point, name, form) {
+        return (
+          point.topics.includes(name) && (!point.practice_ids || point.practice_ids.includes(form.qid))
+        );
+      }
+      function refreshTopics() {
+        $("#topic").replaceChildren();
+        for (const name of P.topic_order || Object.keys(P.topics)) {
+          const opt = el(
+            "option",
+            "",
+            name + " · " + P.topics[name].length + (P.compression ? " 题" : " 种考法"),
+          );
+          opt.value = name;
+          $("#topic").append(opt);
+        }
+      }
+      function select(o, t = 0, f = 0) {
+        oi = o;
+        ti = t;
+        fi = f;
+        const name = topics()[ti],
+          form = P.topics[name][fi];
+        if (!origin().points.some((p) => matchesForm(p, name, form))) {
+          oi = P.origins.findIndex((source) => source.points.some((p) => matchesForm(p, name, form)));
+          ti = topics().indexOf(name);
+        }
+        history.replaceState(null, "", "#" + [oi, ti, fi].join("."));
+        render();
+      }
+      function goTopic(name, index = 0) {
+        const o = P.origins.findIndex((v) =>
+          v.points.some((p) => matchesForm(p, name, P.topics[name][index])),
+        );
+        const ts = [...new Set(P.origins[o].points.flatMap((p) => p.topics))];
+        select(o, ts.indexOf(name), index);
+      }
+      function stamp(meta) {
+        const props = {
+          entityKey: "entity_key",
+          sourceVersion: "source_version",
+          attemptId: "attempt_id",
+          accessEpoch: "access_epoch",
+          contentHash: "content_hash",
+          rendererVersion: "renderer_version",
+          readerTemplate: "reader_template",
+          revision: "revision",
+        };
+        for (const [a, b] of Object.entries(props)) document.documentElement.dataset[a] = meta[b];
+      }
+      async function updatePrepared() {
+        if (!P || document.hidden || $("#dialog").open) return;
+        try {
+          const meta = await (await fetch("/math/revision/topic-transfer-" + day)).json();
+          if (meta.content_hash === S.version) return;
+          const id = origin().question.id,
+            name = topics()[ti],
+            title = P.topics[name][fi].title,
+            y = scrollY;
+          const v = await (
+            await fetch("/math/sprint/transfer-data?" + new URLSearchParams({ date: day }))
+          ).json();
+          if (!v.plan) return;
+          P = v.plan;
+          S = v.summary;
+          refreshTopics();
+          oi = Math.max(
+            0,
+            P.origins.findIndex((x) => x.question.id === id),
+          );
+          ti = Math.max(0, topics().indexOf(name));
+          fi = Math.max(
+            0,
+            P.topics[topics()[ti]].findIndex((x) => x.title === title),
+          );
+          select(oi, ti, fi);
+          stamp(v.display);
+          window.scrollTo(0, y);
+        } catch {}
+      }
+      setInterval(updatePrepared, 5000);
+      function loadState() {
+        const a = location.hash.slice(1).split(".").map(Number);
+        oi = P.origins[a[0]] ? a[0] : 0;
+        ti = topics()[a[1]] ? a[1] : 0;
+        fi = P.topics[topics()[ti]][a[2]] ? a[2] : 0;
+        select(oi, ti, fi);
+      }
+      async function openRight(q, f, notice, solution = false) {
+        let d = solution ? f.detail : null;
+        const args = d
+          ? {
+              node: d.node,
+              qid: d.qid,
+              route_id: "main",
+              step_id: d.step_id,
+              subquestion_id: d.part || "whole_question",
+            }
+          : {
+              node: "transfer." + day + "." + q.id + (f.part ? "~" + f.part : ""),
+              qid: q.id,
+              route_id: "main",
+              step_id: "statement",
+              subquestion_id: f.part || "whole_question",
+            };
+        try {
+          notice.textContent = "正在定位右屏…";
+          const meta = await (await fetch("/math/sprint/focus")).json();
+          const resp = await fetch("/math/sprint/open", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...args, epoch: meta.epoch }),
+          });
+          const v = await resp.json();
+          if (!resp.ok || v.receipt?.errors?.length)
+            throw Error(v.error || v.receipt?.errors?.join("、") || "右屏未就绪");
+          notice.textContent = "右屏已打开 " + q.label;
+        } catch (e) {
+          notice.textContent = e.message + "。已在本页展开原题。";
+          const d = el("div");
+          d.append(el("h2", "", q.label), stem(q, f.part));
+          modal(d);
+        }
+      }
+      function render() {
+        const o = origin(),
+          names = topics(),
+          topic = names[ti],
+          forms = P.topics[topic],
+          f = forms[fi],
+          q = P.questions[f.qid],
+          main = $("#main");
+        main.replaceChildren();
+        $("#topic").value = topic;
+        $("#origin").replaceChildren();
+        P.origins.forEach((x, i) => {
+          if (x.points.some((p) => matchesForm(p, topic, f))) {
+            let op = el("option", "", x.question.label);
+            op.value = i;
+            $("#origin").append(op);
+          }
+        });
+        $("#origin").value = String(oi);
+        $("#heading").textContent = topic;
+        document.title = topic + " · " + day + " 以点概面";
+        const top = el("details", "source");
+        top.open = true;
+        top.append(el("summary", "", o.question.label + "　" + o.label));
+        const cols = el("div", "cols"),
+          left = el("div"),
+          right = el("div");
+        left.append(el("p", "eyebrow", "来源题面"), stem(o.question));
+        const sourcePoints = [...o.points, ...(o.review_only_points || [])];
+        right.append(
+          el(
+            "p",
+            "eyebrow",
+            o.status +
+              " · 本题 " +
+              new Set(sourcePoints.map((x) => x.label)).size +
+              " 个细点，" +
+              sourcePoints.length +
+              " 条错步或疑问",
+          ),
+          maths(o.gap),
+        );
+        if (o.correct) right.append(el("p", "note", o.correct));
+        if (o.limit) right.append(el("p", "note", o.limit));
+        if (o.direct) {
+          const [target, idx] = o.direct;
+          const start = el(
+            "button",
+            "",
+            "直接练本题的错步　" + P.questions[P.topics[target][idx].qid].label,
+          );
+          start.onclick = () => select(oi, names.indexOf(target), idx);
+          right.append(start);
+        }
+        if (o.resume) {
+          const a = el("a", "", "回到第 22 题原续做位置");
+          a.href = o.resume;
+          right.append(a);
+        }
+        cols.append(left, right);
+        top.append(cols);
+        main.append(top);
+        const all = detail("本题逐点对照 · " + sourcePoints.length + " 项");
+        for (const p of sourcePoints) {
+          const item = el("div", "section");
+          item.append(el("b", "", p.label + (p.part ? " · 第 " + p.part + " 问" : "")), maths(p.text));
+          for (const ev of p.evidence) item.append(el("blockquote", "evidence", ev.quote));
+          const binding = p.practice_ids?.map((id) => "第 " + P.questions[id].rank + " 题").join("、");
+          item.append(
+            el(
+              "small",
+              "",
+              binding ||
+                (o.review_only_points?.includes(p)
+                  ? "原题回看，本轮未单独配题"
+                  : "对应复习专题　" + p.topics.join("、")),
+            ),
+          );
+          all.append(item);
+        }
+        main.append(all);
+        const filters = el("div", "filters");
+        for (const [i, name] of names.entries()) {
+          const b = el("button", "", name + " · " + P.topics[name].length + " 种");
+          b.setAttribute("aria-pressed", i === ti);
+          b.onclick = () => select(oi, i, 0);
+          filters.append(b);
+        }
+        main.append(filters, el("h2", "", "考试形式与我做过的题"));
+        const board = el("div", "board"),
+          tabs = el("div", "tabs"),
+          article = el("article", "card");
+        tabs.setAttribute("role", "tablist");
+        tabs.setAttribute("aria-label", "选择考法");
+        forms.forEach((v, i) => {
+          const b = el("button", "", v.title);
+          b.setAttribute("role", "tab");
+          b.setAttribute("aria-selected", i === fi);
+          b.append(
+            el(
+              "small",
+              "",
+              v.recurrence
+                ? "第 " + v.number + " 题 · " + P.questions[v.qid].kind
+                : (v.exam_hits["1"].length
+                    ? "数一至少 " + v.exam_hits["1"].length + " 题"
+                    : "数一命中待核") +
+                    " · " +
+                    v.frequency_grade,
+            ),
+          );
+          b.onclick = () => select(oi, ti, i);
+          tabs.append(b);
+        });
+        article.append(el("h3", "", f.title));
+        const dl = el("dl", "numbers");
+        const pair = (a, b) => dl.append(el("dt", "", a), el("dd", "", b));
+        if (f.recurrence) {
+          for (const r of f.recurrence)
+            pair(r.label, "至少 " + r.years.length + " 个年份 · " + r.years.join("、"));
+          pair("统计范围", "2010–2026 数一、数二、数三。只计能定位到解答步骤的命中，同年共题合并。");
+        } else {
+          pair(
+            "三卷真题（2010 起）",
+            ["一", "二", "三"]
+              .map(
+                (n, i) =>
+                  "数" +
+                  n +
+                  " " +
+                  (f.exam_hits[String(i + 1)].length ? "≥" + f.exam_hits[String(i + 1)].length : "待核"),
+              )
+              .join("　"),
+          );
+          pair("数一档位（2017–2026）", f.frequency_grade);
+        }
+        article.append(dl);
+        const practice = el("div", "practice"),
+          button = el("button"),
+          head = el("div", "head");
+        head.append(
+          el("span", "", q.kind + "　" + q.label + (f.part ? " · 第 " + f.part + " 问" : "")),
+          el("span", "", "右屏原题 ↗"),
+        );
+        button.append(head, stem(q, f.part));
+        practice.append(button);
+        article.append(practice);
+        article.append(section("本题在哪一步用到", f.match));
+        if (f.selection_reason) article.append(section("为什么留下这道题", f.selection_reason));
+        else if (f.comparison) article.append(section("与原卷怎样对应", f.comparison));
+        if (f.verification)
+          article.append(
+            el(
+              "small",
+              "",
+              "题面与解答已分开核对 · " + f.verification.type + (f.part ? " · 第 " + f.part + " 问" : ""),
+            ),
+          );
+        article.append(
+          el(
+            "p",
+            "note",
+            q.last ? "最近作答 " + q.last + " · 距复习日 " + q.days + " 天" : "本机未查到这道题的作答记录",
+          ),
+        );
+        const notice = el("p", "notice");
+        button.onclick = () => openRight(q, f, notice);
+        if (f.detail) {
+          const b = el("button", "", "右屏回看已做题详解");
+          b.onclick = () => openRight(q, f, notice, true);
+          article.append(b);
+        }
+        article.append(notice);
+        const here = o.points.filter((p) => matchesForm(p, topic, f));
+        const p = here[0];
+        article.append(
+          section("我当时卡在哪里", p.text),
+          el("blockquote", "evidence", p.evidence[0].quote),
+        );
+        if (here.length > 1) {
+          const d = detail("本专题还对应本题 " + (here.length - 1) + " 项断点");
+          for (const h of here.slice(1))
+            d.append(section(h.label, h.text), el("blockquote", "evidence", h.evidence[0].quote));
+          article.append(d);
+        }
+        const old = detail(
+          "个人旧题中的用法" + (f.personal.length ? " · " + f.personal.length + " 条" : ""),
+        );
+        if (!f.personal.length) old.append(el("p", "note", "本次未核到这一考法的其他个人题步。"));
+        for (const h of f.personal)
+          old.append(section(h.qid + (h.part ? " · " + h.part : "") + "　" + h.date, h.operation));
+        article.append(old);
+        const compare = detail("同专题的真题表述与题次依据");
+        for (const [grp, hs] of Object.entries(f.exam_hits)) {
+          if (hs.length)
+            compare.append(
+              el("p", "note", "数" + ["一", "二", "三"][Number(grp) - 1] + " · " + hs.join("、")),
+            );
+        }
+        for (const x of P.wordings[topic] || []) compare.append(section(x.label, x.text));
+        article.append(compare);
+        if (q.source.startsWith("https://")) {
+          const a = el("a", "", "查看教材或课程原件");
+          a.href = q.source;
+          a.target = "_blank";
+          a.rel = "noopener";
+          article.append(a);
+        }
+        board.append(tabs, article);
+        main.append(board);
+        const pag = el("div", "pager"),
+          back = el("button", "", P.compression ? "上一题" : "上一种考法"),
+          next = el("button", "", P.compression ? "下一题" : "下一种考法");
+        const allTopics = P.topic_order || Object.keys(P.topics),
+          at = allTopics.indexOf(topic);
+        back.disabled = fi === 0 && at === 0;
+        next.disabled = fi === forms.length - 1 && at === allTopics.length - 1;
+        back.onclick = () =>
+          fi ? select(oi, ti, fi - 1) : goTopic(allTopics[at - 1], P.topics[allTopics[at - 1]].length - 1);
+        next.onclick = () => (fi + 1 < forms.length ? select(oi, ti, fi + 1) : goTopic(allTopics[at + 1]));
+        pag.append(
+          back,
+          el(
+            "small",
+            "",
+            P.compression
+              ? "第 " + f.number + " / " + S.questions + " 题"
+              : topic + " · " + (fi + 1) + " / " + forms.length,
+          ),
+          next,
+        );
+        main.append(pag);
+        $("#footer").textContent =
+          day +
+          "　" +
+          S.topics +
+          " 个复习专题 · " +
+          S.forms +
+          " 项考法映射 · 去重 " +
+          S.questions +
+          " 道代表题";
+      }
+      $("#directory").onclick = () => {
+        const b = el("div");
+        b.append(
+          el("h2", "", day + " 复习目录"),
+          el(
+            "p",
+            "note",
+            "数一第 " +
+              P.inventory.self_reported_correct.join("、") +
+              " 题按本人自报做对。第 2、5、15 题结果正确，方法需要复核。重复出现的同题按一题计算。",
+          ),
+        );
+        const topicsList = el("ol", "worklist");
+        for (const [name, forms] of (P.topic_order || Object.keys(P.topics)).map((n) => [n, P.topics[n]])) {
+          const li = el("li"),
+            a = el("button", "", name + " · " + forms.length + " 种考法");
+          a.onclick = () => {
+            goTopic(name);
+            $("#dialog").close();
+          };
+          li.append(a);
+          topicsList.append(li);
+        }
+        b.append(el("h2", "", "按知识点开始"), topicsList);
+        const orig = detail("按来源原题回查"),
+          ol = el("ol", "worklist");
+        P.origins.forEach((o, i) => {
+          const li = el("li"),
+            a = el("button", "", o.question.label + " · " + o.label);
+          a.onclick = () => {
+            select(i);
+            $("#dialog").close();
+          };
+          li.append(a);
+          ol.append(li);
+        });
+        orig.append(ol);
+        b.append(orig);
+        const list = detail("全部代表题 · 同题合并"),
+          ul = el("ol", "worklist"),
+          seen = new Set();
+        for (const [name, forms] of (P.topic_order || Object.keys(P.topics)).map((n) => [n, P.topics[n]])) {
+          forms.forEach((f, i) => {
+            const q = P.questions[f.qid];
+            if (seen.has(q.identity)) return;
+            seen.add(q.identity);
+            const li = el("li"),
+              a = el("button", "", q.label + " · " + name);
+            a.onclick = () => {
+              goTopic(name, i);
+              $("#dialog").close();
+            };
+            li.append(a);
+            ul.append(li);
+          });
+        }
+        list.append(ul);
+        if (P.compression) {
+          const counts = P.compression.types;
+          list.querySelector("summary").textContent =
+            S.questions + " 道练习 · " + counts["真题"] + " 道真题";
+          list.open = true;
+          b.insertBefore(list, b.querySelector("h2:nth-of-type(2)"));
+        } else b.append(list);
+        modal(b);
+      };
+      (async () => {
+        try {
+          const v = await (
+            await fetch("/math/sprint/transfer-data?" + new URLSearchParams({ date: day }))
+          ).json();
+          P = v.plan;
+          S = v.summary;
+          refreshTopics();
+          $("#topic").onchange = (e) => goTopic(e.target.value);
+          $("#origin").onchange = (e) => {
+            const t = $("#topic").value,
+              o = Number(e.target.value);
+            const ts = [...new Set(P.origins[o].points.flatMap((p) => p.topics))];
+            select(o, ts.indexOf(t), fi);
+          };
+          loadState();
+          const ds = document.documentElement.dataset;
+          for (const [prop, key] of Object.entries({
+            entityKey: "entity_key",
+            sourceVersion: "source_version",
+            attemptId: "attempt_id",
+            accessEpoch: "access_epoch",
+            contentHash: "content_hash",
+            rendererVersion: "renderer_version",
+            readerTemplate: "reader_template",
+            revision: "revision",
+          }))
+            ds[prop] = v.display[key];
+        } catch (e) {
+          $("#loading").textContent = "题单读取失败 · " + e.message;
+        }
+      })();
+    </script>
+  </body>
+</html>

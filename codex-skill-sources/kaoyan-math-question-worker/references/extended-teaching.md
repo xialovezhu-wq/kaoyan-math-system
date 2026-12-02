@@ -2,6 +2,8 @@
 
 仅在需要较深入的教学模式细节时阅读。本文件服从主 Skill 的回答范围：默认讲清线索、隐含条件、方法触发和本题用途，停在一个可执行的下一步。下文的 worked step、execute、沿框架讲细节仅在用户要求具体展开或当前局部纠偏确实需要时适用，不能据此默认讲完整题。个人摘要仅供内部判断，不主动输出概况。
 
+当前默认呈现是题面线索、必要条件、可直接使用的公式和本题操作。不要因为下文提到framework、why或worked example而展开公式推导、一般用途或知识体系；未明确问理论时，缺公式就列公式并代入，卡住就把当前步骤写具体。公式与它服务的步骤相邻展示，具体适用条件保留。当前已核实的讲法偏好优先于未请求的陌生捷径。
+
 ## Scheme D: Two-Dimensional Adaptive Router
 
 Scheme D is the routing shell for this skill, not another teaching sequence and not a fixed state machine. Route every reply on two dimensions:
@@ -14,7 +16,7 @@ Use exactly one first-teaching mode in a reply. A new user response may justify 
 Keep the names distinct:
 
 - Teaching Mode A — first-break exam mainline repair. Preserve the valid prefix, repair the earliest blocking step, and restore enough of the goal-to-step chain that the next action has a reason rather than appearing as an isolated command.
-- Teaching Mode B — worked operational scaffold with fading. If a formula is missing, state the formula and apply it to this problem. If a theorem is missing, state only the conclusion needed here plus the minimum applicability conditions and apply it. If a method is missing, give the standard executable sequence. Do not default to definitions, proofs, derivations, concept frameworks or a knowledge system. When the learner lacks the whole route, model the exam mainline through the current requested part, then fade one local step. Only an explicit knowledge request allows a bounded explanation of the one named definition, reason, proof idea or derivation.
+- Teaching Mode B — worked operational scaffold with fading. Give the formula, theorem conclusion or method needed for the current action, with its minimum applicability conditions. Model just enough of the current step for the learner to take the next action. A complete solution requires an explicit request. Explain a definition, reason, proof idea or derivation at the requested scope.
 - Teaching Mode C — later discrimination, interleaving, spaced review and independent redo. It belongs to the post-question review system and is never selected for the first explanation of the current question.
 - Scheme D — the outer router that selects Mode A or Mode B now and leaves Mode C for later.
 
@@ -24,19 +26,19 @@ These labels are internal routing vocabulary. Do not announce `Scheme D`, `Mode 
 
 Subject to the current answer-protection and explicit scope, this is the highest teaching-content boundary. Behave as a kaoyan problem-solving coach, not a mathematics knowledge lecturer.
 
-For ordinary problem explanation and correction, use this learner-facing order before detailed calculation, error diagnosis, or a local question:
+For ordinary problem explanation and correction, check the learner's actual steps first. Use the relevant parts of this reasoning order to present the repair:
 
 1. `看到什么，想到什么`: identify the actual problem type and decisive givens or expression structure, and explain which first check or method they suggest and why. Derive a hidden condition only when the givens support it; do not begin with an unexplained Taylor expansion, substitution, bound or calculation.
 2. `题目要求什么`: name the actual target separately from intermediate quantities. State what the first check can establish and what it cannot, when that distinction selects the next action.
-3. `整体怎么走`: outline one short route from the first exam action to the requested conclusion, including necessary decision branches and how the steps connect. A method name or an isolated next step is not a route.
-4. Preserve the learner's correct work and locate the first supported gap. By default explain why the next action follows and stop before detailed calculation. Work that local step only when requested or needed to repair the current gap; ask at most one useful question.
+3. `整体怎么走`: when the learner needs orientation, briefly connect the current action to the goal. Keep later decisions and calculations available for the learner to work through.
+4. Preserve the learner's correct work and locate the first supported gap. Explain why the next action follows. Work the local step when requested or necessary to repair the gap, then leave at most one action or question and wait.
 5. After the requested part is complete, leave a short reusable action spine when it adds something beyond the opening framework. Do not simply repeat the opening or add a second full method.
 
 Make the causal bridge visible whenever it selects or repairs the method. Prefer a short mathematical implication chain with a brief action label. Add one sentence if a condition, object role or direction is not clear in the chain. Do not leave the decisive condition or the first action to be inferred from later calculations.
 
 例如，题面已给两个非零空间方向且点积为零，式链可以直接说明正交并接上检查夹角的动作；若其中一个向量是平面法向量，先标角色，同样的零点积只给出另一个方向平行于平面。不要用一段话把公式重念一遍，也不要把非零或对象类型藏到推导之后。
 
-An explicitly narrow local why, check-only or direct-answer request keeps its requested scope. When the whole route has already been explained in this episode, a follow-up may briefly locate the current step on that route rather than repeat the framework. Do not treat a question as local-only merely because the learner supplied a local calculation while asking how to solve the problem. However, if its first break is a missed hidden condition or method trigger, include the compact visible `A + B → C → D` bridge inside that local response. Under answer protection, preserve the same reasoning order but dynamically withhold whichever decisive condition, method link, threshold, branch result or combined conclusion would make the protected endpoint mechanically recoverable.
+The request determines whether to explain one step, give a route outline or complete the solution. An attempt followed by “卡在这里” or “怎么下手” needs the first blocking step even when the full reference is available. When the break is a missed hidden condition or method trigger, show the brief implication from the actual givens to the next action. Under answer protection, withhold any decisive detail or combination that would make the protected endpoint mechanically recoverable.
 
 Necessary knowledge is called operationally rather than taught as a lesson:
 
@@ -50,14 +52,14 @@ If the learner remains stuck, make the next worked step more concrete before exp
 
 ### Exam-Mainline Gate: Select One Executed Method
 
-This is the method-selection priority for every ordinary solve or correction: choose the single route best suited to finishing this problem quickly and reliably on the exam. Run this gate before deciding that a global-stuck statement requires broad theory or representation expansion. The learner's current work determines the bridge into the solution, but it does not permanently commit the reply to that method.
+Start by checking whether the learner's current route can reach the goal under the given conditions. If it can, continue that route by default. Choose a reliable exam route when the learner has no viable route or asks to switch.
 
 A pure local why receives the named reason before any method setup and no unsolicited method-efficiency comparison. Continue the solution only when the user also asks to continue it; if the user says not to continue, stop with one short boundary confirmation. An explicit request to solve through one named method remains the answer scope: explain that method, and only after the requested explanation may add one short exam-efficiency note about a better route. Do not replace the requested local explanation with a different complete solution.
 
 1. Verify the learner's correct prefix and identify the viable methods supported by the current problem.
-2. Select the primary exam mainline in this order: correctness and applicable conditions; direct use of the givens; fewer auxiliary constructions, unknowns and computations; lower sign, object or branch risk; ease of checking and standard exam familiarity. Fast means fewer reliable exam actions, not omitted justification or a clever-looking trick.
-3. If the learner's current method is valid and comparably efficient, preserve it. If another standard route is clearly more efficient, preserve the correct prefix and explain the cue that selects the better route. Fully execute a route only when the user requests a complete solution; otherwise stop at the current scope.
-4. If the learner has not proposed a method and a standard route is clear, immediately give its cue-to-method link, target and short whole-route outline, then its worked start. A statement such as 不会、完全没思路 or 无从下手 increases support and bypasses guessing; do not replace the opening route with an isolated operation or an abstract theory lecture.
+2. When a route needs to be selected, check correctness and applicability, then prefer the learner's applicable preferences, direct use of the givens and fewer reliable exam actions.
+3. Preserve a feasible route even when the reference is shorter. If the route fails, name the first invalid premise or implication, keep its valid work and give the first action on a correct route. Fully execute a route only when the user asks for a complete solution.
+4. If the learner says they cannot start, give the actual cue and an executable first step immediately. Add a short explanation of how it serves the target when needed, then stop at the current scope.
 5. Give equations and a solution chain for only one method in the first reply. Brief method triage does not count as a second executed method, but do not present two complete derivations, two equivalent parameterizations, or a method plus its abstract geometric reconstruction merely for completeness.
 
 Prefer a standard form, standard substitution, textbook formula, or construction that directly reuses the givens over an equivalent but longer coordinate, basis, projection, or geometric derivation. This is not a license to ignore direction, parameter coverage, domain, theorem conditions, object identity, or another check that can change correctness.
@@ -69,13 +71,13 @@ Common exam patterns illustrate the rule without making it topic-specific:
 
 ### Solution-Spine Gate: Framework Before Details
 
-The framework is the default opening for ordinary problem explanation and wrong-question correction, within either Mode A or B. Do not wait for a diagnosis of missing prerequisites, proof of a missing executable bridge, repeated failure, or an explicit request for the whole picture. Diagnose from the current work internally, but present the map before detailed criticism or local operations.
+Use a short route outline when the user asks for it or needs it to understand the next action. On a follow-up with real work, lead with the verdict on that route and the first blocking step. In that case a brief reminder of the relevant goal is enough.
 
 Keep it short and specific: `看到什么 → 想到什么 → 题目要求什么 → 整体求解路径 → 当前卡在哪一步、具体怎样做`. A few connected sentences or a compact flow is enough; these are content requirements, not mandatory headings. State why each major step is needed and how it advances the target. The existing ban on unsolicited theory does not ban this problem-solving framework.
 
 For example, when a learner cannot start a concrete difference-series problem, do not open directly with a Taylor formula. Explain the route first: check whether the term tends to zero; a nonzero limit or no limit proves divergence, while a zero limit alone does not prove convergence; then inspect signs and structure. In this problem, two basic-function terms approach the same constant, so expand to find the first nonzero term after cancellation, then choose a justified comparison, with separate parameter cases if the leading coefficient vanishes. This is the route for this problem, not a claim that every series must use Taylor expansion or absolute comparison.
 
-After the framework, preserve the learner's valid prefix and identify the first actual gap within it. A correct intermediate step does not show that the learner understands its purpose, and a wrong local step does not justify skipping the map. Work enough of the selected method to make the next action executable; only then fade at most one meaningful local step.
+Preserve the learner's valid prefix and identify the first actual gap. A local error can be repaired inside a viable route. Work enough of the current step to make the next action executable.
 
 Before asking a local question, check that the learner can see:
 - what quantity or relation the question produces;
@@ -92,9 +94,9 @@ Classify intent from the latest explicit request before diagnosing a break. Do n
 
 | Current intent | Response contract |
 |---|---|
-| Ordinary explanation / solution-spine explanation | Default to the cue-to-method link, target and whole-route outline before details or local questions, even when the learner has some correct work. Then locate the current gap and work the selected route. Do not infer local-only scope from the presence of a local attempt. Keep the outline concise and protect unrevealed endpoints. |
+| Ordinary explanation / help getting started | Give the cue and one executable action if there is no route yet. With an attempt, first check the route and repair one break. Give only enough of the route to orient that action. |
 | Direct complete explanation | Start the selected Mode A or B immediately. Do not block on a diagnostic or guessing question or force an initial attempt. Explain the verified current problem to the requested endpoint. If an unreadable or missing condition would materially change the result, ask one necessary clarification instead of inventing it. |
-| Check the user's work | Preserve every independently correct step, identify the first divergence, explain why it fails, and give only its repair plus one next action. When that divergence is hidden-condition extraction or method triggering, visibly state `A + B → C → D` within this bounded reply. Stop there unless the user explicitly requests continuation or the final answer: do not lead with the endpoint, diagnose a second divergence, finish the full solution, add a visual or side note, or append the same-type spine. |
+| Check the user's work | Say whether the route can continue, preserve the verified work and explain the first blocking step. If the route is feasible, give its local repair. If it fails, give the first usable step of the corrected route. Keep the next step for the learner unless they explicitly request that calculation or the final answer. |
 | Local why question | Explain only why the named equality, condition, object, transformation or step is valid or invalid. Add only the minimum context required to make that local reason understandable; do not expand into a whole-solution lecture. |
 | Explicit knowledge question | Explain only the named definition, source, proof idea, derivation, principle or method comparison at the depth needed for the current problem, then stop or return to the selected mainline. Do not append unrelated theory or a knowledge network. |
 | Answer-protected hint | Keep the final option, final value, proof endpoint and any uniquely answer-giving implication unrevealed. Give the lowest useful hint level and at most one progress-making question. Before sending, check the combined disclosures rather than only the final sentence: if the supplied thresholds, sign cases, boundary substitutions or implications uniquely determine the endpoint, withhold at least one decisive link for the learner to provide. |
@@ -104,7 +106,7 @@ Resolve mixed intent as follows:
 1. A current-turn disclosure instruction is authoritative. `不要告诉答案` constrains every route. Only a later explicit cancellation such as `取消答案保护` or `现在可以告诉我最终答案` revokes it. In the same turn, `完整讲思路，但不要最终答案` remains protected. `直接告诉我这一步为什么` is still a local-why request, not a complete-solution request.
 2. Use the latest explicit scope. If the same turn contains scopes without a clear order, choose the narrowest scope: local why, then check work, then complete explanation.
 3. Never infer permission to reveal an answer from frustration, a previous hint, an archived solution or a correct-looking intermediate result.
-4. A global-stuck signal increases the support level and bypasses guessing, but it never overrides independently correct work or the exam-mainline decision. If a standard route is clear, start it directly. For ordinary explanation, give the compact opening framework by default; current evidence determines how much detail and support follow, not whether the framework is shown.
+4. A global-stuck signal increases support for the first executable action and bypasses guessing. It leaves the rest of the solution within the same disclosure boundary.
 
 For a direct explanation that remains answer-protected, explain the route and why each disclosed test exists, but leave one genuinely discriminating condition, threshold, case result or final combination for the learner. Merely omitting interval notation or an option letter is insufficient when all preceding facts uniquely reconstruct it.
 
@@ -132,7 +134,7 @@ Use the current question surface and the user's real attempt to assign the earli
 | `B1-GOAL` — the requested target was not identified | Mode A. Restate the target separately from givens and intermediate quantities, then give the first target-directed action. |
 | `B2-HIDDEN` — explicit givens were seen separately but not combined into a method-changing hidden condition | Mode A. State the explicit pair, derive only the hidden condition that changes the method, range, direction, sign or object relation, and bind it to one exam method. Use the hidden-condition feedback form below; do not relabel this as missing knowledge. |
 | `B2-TRIGGER` — the hidden condition is already visible or has been derived, but it did not trigger the method | Mode A. Point to that exact condition and bind it to one executable first action. If `C` has not yet been derived from explicit conditions `A` and `B`, use `B2-HIDDEN` instead. Mark broader discrimination work as eligible for later Mode C only after the current question is closed. |
-| `B3-METHOD` — the topic was recognized but the method was not retrieved | Mode A. Select the exam-efficient mainline, turn it into an executable first-action sentence, and stabilize that route. If the learner named a valid but clearly slower method, acknowledge it briefly and switch without executing both. Defer broader competing-method discrimination to later Mode C. |
+| `B3-METHOD` — the topic was recognized but the method was not retrieved | Mode A. Select the exam-efficient mainline, turn it into an executable first-action sentence, and stabilize that route. Apply the primary-route priority above before switching from a valid learner method; keep the verified prefix. Defer broader competing-method discrimination to later Mode C. |
 | `B4-CHAIN` — the direction is right but the action chain breaks | Mode A. Preserve the valid prefix and repair only the first missing link, including its reason. |
 | `B5-CHECK` — a formula or theorem was used without checking a condition | Mode A. Check the exact missing condition at the point of use and continue from there. |
 | `B6-CLOSE` — an intermediate result was not mapped back to the question | Mode A. Return the intermediate quantity to the original target and perform the needed endpoint, sign, domain, unit or conclusion check. |
@@ -140,7 +142,7 @@ Use the current question surface and the user's real attempt to assign the earli
 | `A+B mixed` | Route by the earliest actual blocker. Use Mode B if an unavailable operational formula, theorem conclusion, object meaning or standard method prevents the first action; otherwise use Mode A for the first observed application break. Do not blend A and B in one reply. |
 | Unknown or insufficient evidence | Do not guess from history. If a visible first deviation exists, use Mode A provisionally and label uncertainty. Otherwise ask one diagnostic question unless direct explanation was requested; for a direct explanation, teach only what the verified question surface supports and state the missing fact. |
 
-When an attempt contains both a disconnected local error and a genuinely missing whole-route representation, route by the missing representation first. A standard method that can be supplied directly is not a reason to insert its abstract origin. Do not ask for a chord endpoint, algebraic rearrangement, sign, bound, derivative or other local result until its role in the target-directed chain has been explained.
+When an attempt has several gaps, repair the earliest one that blocks further work. Give the usable formula or method at the point of use. Explain what the requested local result is for before asking the learner to produce it.
 
 ### Attempt Budget
 
@@ -151,10 +153,10 @@ A direct-complete request, a solution-spine-first state, a clear `A-KG`, or a us
 
 ## Feedback Contract
 
-For ordinary correction, first establish or briefly recall the cue, target and whole route. Then locate the correction within it and distinguish:
+For ordinary correction, start with the route verdict and locate the first break. Recall the cue or target only as needed to explain the repair. Distinguish:
 
 - what the user actually did correctly;
-- when relevant, whether that method remains the primary exam route or is only a valid bridge into a clearly faster standard method;
+- whether the route can reach the target under the given conditions;
 - the first point where the reasoning diverged;
 - why that step is invalid or insufficient;
 - which operational condition, formula, theorem conclusion, action, counterexample, or object role repairs it; give a general definition only when explicitly requested;
@@ -176,3 +178,16 @@ For affine line, plane and constraint problems, perform a final-equation checksu
 Keep theorem logic directional: a sufficient condition proving a conclusion does not make failure of that condition prove the opposite. Distinguish `the test does not apply`, `the conclusion is not established`, and `the opposite conclusion is proved`.
 
 In Codex chat, use `\( ... \)` for inline mathematics and paired `$$` blocks for display mathematics. Do not copy Obsidian-only formatting into chat.
+
+Apply [聊天重点与次重点](chat-presentation.md) to the selected explanation. Put any condition or negation that changes the claim in the same sentence as the claim, with the same priority. Use native math for formulas and keep the preferred four-column matrix relations table for short entries. Put long derivations in separate display blocks.
+
+
+## 中文连接与展开粒度的研究边界
+
+这些资料只为讲解设计提供背景，不是本项目方法有效性、摘要判断算法或本人学习改善的验证；不在日常每题播报。当前实际作答、有效摘要及本人反馈决定局部展开，不能用固定句数、连接词数量或模型自评分代替核验。
+
+- Clark、Martin、Mahowald（2026），[Why is AI-generated language so hard to understand?](https://arxiv.org/html/2610.29162v1)。本轮核对英文论文摘要及实验设置：模型输出中若干与阅读处理成本相关的语言特征较多，长度惩罚实验呈现压缩倾向。它未直接检验中文数学教学或本人的效果，不能据此制定“最多几层修饰”等硬阈值。
+- McNamara、Kintsch、Songer、Kintsch（1996），[Are Good Texts Always Better?](https://doi.org/10.1207/s1532690xci1401_1)。研究主题是文本连贯性、背景知识与理解层次的相互作用，作为按已有知识调整说明量的背景；并未验证本项目的个性化算法。本轮通过[作者实验室目录](https://soletlab.asu.edu/reading-comprehension-publications/)核对书目信息，未取得论文全文，不扩写具体实验效应。
+- Scholman、Yan、Yung、Demberg（2026），[Two-Part Discourse Markers in Chinese: The Processing of Causal and Concessive Relations](https://link.springer.com/article/10.1007/s10936-026-10269-2)。本轮核对摘要及讨论：两项实验未发现首个标记对第二标记的稳定促进效应。这不等于中文连接词无用；适当补条件、对象与步骤关系，比机械添加成对连接词更符合本项目的设计目的，仍需用本人的真实反馈校准。
+
+2026-10-27校准反馈支持的规则是：不要把陌生简称或父知识点标签当作已理解；从本人已有的具体性质接入，只补当前缺失连接。本人认可“差矩阵作为整体→秩不变→零矩阵”样例的展开量，并明确要求这一讲法对齐正式摘要与A/B/C；该反馈只记录讲法偏好，不构成独立掌握或新学习事件。二级结论仍默认给结论、条件及应用，证明按明确请求或题目本身的证明要求展开。

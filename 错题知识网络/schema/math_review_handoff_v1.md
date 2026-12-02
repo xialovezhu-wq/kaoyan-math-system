@@ -1,6 +1,6 @@
 # 数学项目 B 审核与项目 C 交接合同
 
-本合同把项目 B 的本地学习、GPT-6 审核、正式知识点更新和项目 C 交接分开。B 只封存完整原始证据，不创建 Capture、正式知识点观察、错题卡、评分或掌握度记录。GPT-6 才能基于完整证据提交唯一正式学习事件。
+本合同把项目 B 的本地学习、本地证据审核、正式知识点更新和项目 C 交接分开。B 只封存完整原始证据，不创建 Capture、正式知识点观察、错题卡、评分或掌握度记录。当前本地 Codex 在已授权的审核阶段复核完整证据，提交唯一正式学习事件。同一会话可以顺序完成封存和审核。
 
 入口：`错题知识网络/scripts/math_review_handoff.py`。
 
@@ -68,9 +68,9 @@ python3 错题知识网络/scripts/math_review_handoff.py read \
 - `archive_files[]` 的相对路径、SHA-256 与大小；
 - `write_scope=raw_evidence_only_no_capture_no_formal_observations`。
 
-## 2. GPT-6 审核输入
+## 2. 本地证据审核输入
 
-GPT-6 应先完整读取 B 证据和相关知识点历史，再编写 `math-review-audit-v1`。不得从助手讲解反推用户掌握，不得把未作答记成错误，也不得把 B 生成题建立成正式错题卡。
+本地审核者先完整读取 B 证据和相关知识点历史，再编写 `math-review-audit-v1`。不得从助手讲解反推用户掌握，不得把未作答记成错误，也不得把 B 生成题建立成正式错题卡。
 
 ```json
 {
@@ -124,6 +124,7 @@ GPT-6 应先完整读取 B 证据和相关知识点历史，再编写 `math-revi
 
 ```bash
 python3 错题知识网络/scripts/math_review_handoff.py audit \
+  --evidence-id 本次封存回执的evidence_id \
   --input /absolute/path/to/math-review-audit.json
 ```
 
@@ -134,7 +135,7 @@ python3 错题知识网络/scripts/math_review_handoff.py audit \
 3. 调用 `math_concept_review.commit_session(..., postcommit=False)`；
 4. 读回真实已提交事件后调用 `accept_updates(root,prepared,event_id)`；
 5. 调用既有 `math_postcommit.run_after_commit`，刷新知识点页、短摘要索引和发布；
-6. 只在 `verify-current --subject math` 返回 `PUBLISHED_CURRENT` 后生成项目 C ZIP。
+6. 新审核在本地事件、概况与索引验回后返回 completed_local 与 c_handoff.status=ready_local。根据需要在本地另行准备 C。普通 resume 对旧审核也先验回已提交事件与本地索引；原外发状态和回执独立保留。只有显式 --legacy-web-handoff 才续办旧外发发布/C ZIP 合同。
 
 任一步在正式提交后失败，都只恢复尚未完成的后续阶段，不重算已冻结的审核/profile basis，也不重复接受已经成功的 profile：
 
@@ -143,11 +144,13 @@ python3 错题知识网络/scripts/math_review_handoff.py resume \
   --evidence-id B-REVIEW-EVIDENCE-32_HEX
 ```
 
-同一 `session_id` 精确重试先核对并复用冻结的审核输入、profile 和唯一 `CONCEPT-REVIEW-*` 事件，事件数不增加；已完成时只校验并返回既有 C ZIP。若该 session 已有不同的不可变正式内容，返回 `required_correction_unsupported`，保留原事件并等待显式支持的修订路径；不得覆盖旧记录，也不得伪造第二次学习。
+同一 `session_id` 精确重试先核对并复用冻结的审核输入、profile 和唯一 `CONCEPT-REVIEW-*` 事件，事件数不增加；已完成时复用原本地 C 依据，历史交接复用已验证 ZIP。若该 session 已有不同的不可变正式内容，返回 `required_correction_unsupported`，保留原事件并等待显式支持的修订路径；不得覆盖旧记录，也不得伪造第二次学习。
+
+短摘要的个人判断须对应本次同点的原始观察。可在概况行的 `review_summary_evidence` 中填写 `{"text":"Q2 无提示写出内层导数","evidence_id":"o2","outcome":"independent_correct"}`。text 是标点分隔的完整原分句，ID 属于同一 concept_key 和题步。单一且无歧义的旧表述按原观察核对，不同题目和操作分别绑定。准备及正式接受均核验。
 
 ## 3. 项目 C 交接
 
-C ZIP 只在以下状态同时成立时生成：真实正式事件可读回；知识点更新已 `accepted` 或幂等 `noop`；本地 postcommit 的学习状态与知识点索引已刷新；发布读回为 `PUBLISHED_CURRENT`。
+历史外发 C ZIP 只在以下状态同时成立时生成：真实正式事件可读回；知识点更新已 `accepted` 或幂等 `noop`；本地 postcommit 的学习状态与知识点索引已刷新；发布读回为 `PUBLISHED_CURRENT`。
 
 ZIP 固定包含：
 

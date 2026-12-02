@@ -1,8 +1,8 @@
 # 数学空间断点的 iPad 投送
 
-本说明用于用户本轮明确指定 iPad 的场合。默认在[本题左侧 HTML](sidebar-delivery.md)展示当前获准的三维场景，沿用原题坐标、阶段和视图，不执行设备投送。
+本说明用于用户本轮明确指定 iPad 的场合。默认在[本题外屏页](sidebar-delivery.md)展示当前获准的三维场景，沿用原题坐标、阶段和视图，不执行设备投送。
 
-指定 iPad 后，当前讲题模型在首次需要解释时判断旋转、投影或切片具体能解决哪个疑问。在已有查询上加 `--tutor-presentation three_d`，同次传精确来源题号或正式号和 `--operation`。没有题号时传 `--visual-source-text` 绑定当前题面；旧题更换题面时同样传入已核的当前题文或 `--visual-surface-sha256`，版本不合时定点备图。已有不同小问/空间步骤的独立场景时附登记后缀 `--visual-part`。例如 1994 数一第四题默认显示上下盖面片，转讲侧面时另传 `--visual-part side`。一幅图只显示当前允许解释的关系。公式与推导写在右栏，二维图解沿本题左页。
+指定 iPad 后，当前讲题模型在首次需要解释时判断旋转、投影或切片具体能解决哪个疑问。在已有查询上加 `--tutor-presentation three_d`，同次传精确来源题号或正式号和 `--operation`。没有题号时传 `--visual-source-text` 绑定当前题面；旧题更换题面时同样传入已核的当前题文或 `--visual-surface-sha256`，版本不合时定点备图。已有不同小问/空间步骤的独立场景时附登记后缀 `--visual-part`。例如 1994 数一第四题默认显示上下盖面片，转讲侧面时另传 `--visual-part side`。一幅图只显示当前允许解释的关系。本题公式条件、推导与二维图解都保留在同一整题页。
 
 提示阶段使用 `--view after_attempt`，未解锁题目用 protected 的 question 场景，已授权解答并确需解答模型时才用 `--visual-stage solution --view direct`。原查询 stdout 仍是个人摘要，stderr 的显示回执核对题号、阶段、版本、实际 iPad 及渲染就绪；只有外层 `shown` 可报已显示。未命中摘要仍可投送。离线或失败时在聊天给出当前解释，保留实际投送状态。
 

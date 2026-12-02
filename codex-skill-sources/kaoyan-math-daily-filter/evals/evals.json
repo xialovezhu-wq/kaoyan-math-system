@@ -1,0 +1,25 @@
+{
+  "skill_name": "kaoyan-math-daily-filter",
+  "evals": [
+    {
+      "id": 1,
+      "name": "旧卡短名单",
+      "prompt": "从明确已完成的一组合成卡片中筛两道旧题。",
+      "expected_output": "只在指定的正式旧卡范围内比较再做价值。",
+      "expectations": [
+        "只在指定的正式旧卡范围内比较再做价值。"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "普通五题转介",
+      "prompt": "按昨天的错步备明天五题。",
+      "expected_output": "转现行 warmup 并检查最近真实作答严格超过七天。",
+      "expectations": [
+        "转现行 warmup 并检查最近真实作答严格超过七天。"
+      ],
+      "files": []
+    }
+  ]
+}

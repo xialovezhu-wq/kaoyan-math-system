@@ -1,0 +1,25 @@
+{
+  "skill_name": "kaoyan-math-visual-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "保护视图",
+      "prompt": "新卡缺少 view，另有演算和参考式。",
+      "expected_output": "页面只渲染公开的题设。",
+      "expectations": [
+        "页面只渲染公开的题设。"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "讲义原组",
+      "prompt": "已解锁卡给指定讲义条目和本步代入。",
+      "expected_output": "按原顺序读完整组和条件，显示各卷已核题数。",
+      "expectations": [
+        "按原顺序读完整组和条件，显示各卷已核题数。"
+      ],
+      "files": []
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Semantic Selection V5
 
-Read this file for every new or replacement warmup queue. The protocol makes deterministic eligibility and model semantic judgment independently auditable.
+Historical v5 documentation only. New five-question preparation uses [the current contract](exam-priority-five.md). Keep an already started v5 queue under its own identity; do not use this page to select, delegate, or replace a new five-question queue.
 
 ## 1. Deterministic Candidate Bundle
 
@@ -10,7 +10,7 @@ Run the repository entry:
 python3 数学一回滚复习系统/scripts/scheduler.py warmup-candidates \
   --date YYYY-MM-DD \
   --count 5 \
-  --output /private/tmp/math-warmup-candidates-YYYY-MM-DD.json
+  --output /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/warmup-candidates.json
 ```
 
 Reopen the output and record its SHA-256. Accept only a schema/version supported by the current scheduler help.
@@ -118,8 +118,8 @@ For an existing queue, submit only through:
 python3 数学一回滚复习系统/scripts/scheduler.py warmup-successor \
   --date YYYY-MM-DD \
   --count 5 \
-  --candidate-bundle /private/tmp/math-warmup-candidates-YYYY-MM-DD.json \
-  --semantic-plan /private/tmp/math-warmup-semantic-plan-YYYY-MM-DD.json \
+  --candidate-bundle /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/warmup-candidates.json \
+  --semantic-plan /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/warmup-semantic-plan.json \
   --supersedes-queue-id WQ-EXACT-OLD-QUEUE-ID
 ```
 

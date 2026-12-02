@@ -404,6 +404,23 @@ def announcement(value, view='direct'):
     return result
 
 
+def compact_teaching_frequency(frequency):
+    """Keep deduplicated counts, levels, scope and coverage in the bounded teaching view."""
+    result = copy.deepcopy(frequency)
+    for field in ('display_policy', 'count_policy'):
+        result.pop(field, None)
+    for context in result.get('contexts', []):
+        if context.get('source_version') == result.get('source_version'):
+            context.pop('source_version', None)
+        if context.get('relation') in ('exact', 'broader_topic') and context.get('scope_note'):
+            context.pop('frequency_scope', None)
+    for topic in result.get('topics', []):
+        for window in topic.get('windows', {}).values():
+            for field in ('years', 'year_count', 'available_year_count'):
+                window.pop(field, None)
+    return result
+
+
 def announcement_lines(value):
     """Render counts and scope; observed years remain in data for verification."""
     if not value:
@@ -445,12 +462,19 @@ def brief_for_records(records, view='direct', *, include_lines=False):
     Conflicting topic values or source versions are withheld, never selected by
     record order. Rendering is optional so years are not repeated in the payload.
     """
+    if view != 'protected' and (not isinstance(records, (list, tuple)) or len(records) > 3):
+        raise ValueError('exam_brief_requires_at_most_three_records')
+    return brief_for_selected_scope(records, view=view, include_lines=include_lines)
+
+
+def brief_for_selected_scope(records, view='direct', *, include_lines=False):
+    """Combine all already selected, guarded records of a prepared question by topic identity."""
     if view == 'protected':
         return None
     if view not in ('direct', 'after_attempt'):
         raise ValueError('invalid_exam_announcement_view')
-    if not isinstance(records, (list, tuple)) or len(records) > 3:
-        raise ValueError('exam_brief_requires_at_most_three_records')
+    if not isinstance(records, (list, tuple)):
+        raise ValueError('exam_brief_record_sequence_required')
     contexts, candidates, gap_rows, conflicts, duplicate_keys = {}, {}, {}, [], set()
     empty_statuses = {row[0] for row in REVIEWED_EMPTY_MAPPINGS.values()}
 
@@ -551,7 +575,7 @@ def brief_for_records(records, view='direct', *, include_lines=False):
     result = {'schema': RECORD_BRIEF_SCHEMA, 'status': status,
               'source_version': next(iter(source_versions)) if len(source_versions) == 1 else None,
               'contexts': list(contexts.values()), 'topics': topics,
-              'display_policy': '讲题默认只报考频等级、去重考查次数及必要统计范围；不列具体年份或出现年份数。父主题必须标明，不能当作细点考次。',
+              'display_policy': '整题 HTML 显示考频等级、去重题数及统计年份，聊天按本人所问范围回答。父主题必须标明，不能当作细点考次。',
               'count_policy': '相同主题和窗口的完整统计一致时只报一次；不同主题题次不能相加。'}
     if gap_rows:
         result['unready'] = list(gap_rows.values())

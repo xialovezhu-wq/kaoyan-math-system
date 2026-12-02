@@ -9,8 +9,8 @@ Record the completed section or date, the explicit formal-ID anchor set, and the
 Run one command for all anchors:
 
 ```bash
-python3 /path/to/kaoyan-math-daily-filter//Users/your-user/Documents/kaoyan-math/错题知识网络/scripts/intake_recommend.py \
-  --date YYYY-MM-DD --seed-id GS-902 --seed-id LA-910 --top 5
+python3 错题知识网络/scripts/intake_recommend.py \
+  --date YYYY-MM-DD --seed-id GS-297980 --seed-id LA-297794 --top 5
 ```
 
 Do not run one recommendation per seed.

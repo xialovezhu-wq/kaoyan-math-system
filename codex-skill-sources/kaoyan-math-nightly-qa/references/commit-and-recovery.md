@@ -28,7 +28,7 @@ python3 数学一回滚复习系统/scripts/math_formal_lint.py \
    ```bash
    python3 错题知识网络/scripts/math_teaching_context.py \
      --repo . \
-     materialize --input ${MATH_COLD_ROOT}/DATE/BATCH/context-FORMAL_ID.json
+     materialize --input /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/context-FORMAL_ID.json
    ```
 
    Require the returned `context_path`, `context_sha256`, `pointer_path` and `pointer_sha256`. Re-run `verify --formal-id FORMAL_ID` and require `status=valid`. Do not bind a closeout ID into this pre-closeout file. A missing, stale, answer-unsafe or mismatched slice blocks closeout; it does not authorize repeating an already-applied formal writer.
@@ -59,8 +59,8 @@ python3 数学一回滚复习系统/scripts/archive_conversation_package.py \
   --package-sha256 PACKAGE_SHA256 \
   --closeout-id MFI-CLOSE-ID \
   --terminal-outcome curated \
-  --formal-id GS-000 \
-  --archive-root ${STUDY_ARCHIVE_ROOT} \
+  --formal-id GS-674098 \
+  --archive-root /Volumes/STUDY_ARCHIVE \
   --subject-relative-root '03_数学/资料库/原始会话资料'
 ```
 
@@ -114,7 +114,7 @@ Use `数学正式入库与原始包归档完成` only when both closeout and eve
 
 ## Teaching And Post-Commit Boundary
 
-When choosing the formal solution representation, preserve the correct, fast and reliable single exam mainline owned by question-worker; do not replace a learner-approved route with multiple full derivations. Complete original dialogue and solution bytes remain intact. Teaching uses its separate tutoring task on the user-selected model and complete 30-second target/40-second ceiling; formal curation retains the selected engineering runtime.
+When choosing the formal solution representation, preserve the correct, fast and reliable single exam mainline owned by question-worker; do not replace a learner-approved route with multiple full derivations. Complete original dialogue and solution bytes remain intact. Continue teaching in the current chat on the user-selected model. Retain the selected engineering runtime for formal curation.
 
 A successful closeout invokes the subject postcommit hook after releasing its write locks. The hook refreshes formal learning state and the local personal index. On retry, resume the affected derived step under the original event ID. New formal evidence becomes available to the next related teaching turn after local refresh.
 
@@ -122,7 +122,7 @@ A successful closeout invokes the subject postcommit hook after releasing its wr
 
 ## Current Project A Advice
 
-When formalization is explicitly processing a verified Project A run, reopen its actual advice and original package evidence and decide every `(package_id, question_id)` item as accepted, modified, rejected or no_change. Record the result through `quick_intake.py record-advice-decision --payload-file` and verify through `verify-advice-decision --run-id`. A changed accepted/modified item must cite this run's real native closeout and after hash; an old closeout does not prove current advice acceptance. Rejected/no_change items create only the separate adjudication receipt, with no invented Capture, score or mastery. The command requests publication after releasing its lock; pending cloud sync is never authorization to replay formal writes.
+When formalization is explicitly processing a verified Project A run, reopen its actual advice and original package evidence and decide every `(package_id, question_id)` item as accepted, modified, rejected or no_change. Record the result through `quick_intake.py record-advice-decision --payload-file` and verify through `verify-advice-decision --run-id`. A changed accepted/modified item must cite this run's real native closeout and after hash; an old closeout does not prove current advice acceptance. Rejected/no_change items create only the separate adjudication receipt, with no invented Capture, score or mastery. The default receipt records publication as NOT_REQUESTED. An explicit publication request uses the committed identity after the lock is released. Resume a pending publication with its own receipt.
 
 
 The concept index is a derived teaching projection at `错题知识网络/个人知识点索引/index.sqlite3`. Verify `postcommit.concept_index.status` is `ready` or `noop`, retain its content `version`, and check the canonical formal-ID coverage after a formal library size change. A committed formal epoch invalidates an older index even if its rebuild fails; pending quick packages do not invalidate accepted personal history or become accepted events. Repair only this projection after a postcommit failure, never repeat formal apply.

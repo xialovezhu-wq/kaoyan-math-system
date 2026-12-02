@@ -8,6 +8,8 @@ The immutable package and ledger are the fact layer. Semantic findings are forma
 
 新本地非空批次先核 `数学一回滚复习系统/正式质量合同.json`，启用时读取该项目内 `数学一回滚复习系统/schema/formal_quality_v1.md`，在原 freeze 上用 `math_formal_quality.py begin → requirements → finalize`，随后按 proof 走唯一原生 writer 和 reconcile。已有 proof 或正式 closeout 时按其回执续接。新 `memory_review` 检查真实条件、首个断点、保留的正确动作及提示先后；先逐条回原题、首答、提示、修正及后续独立证据再写 `local_verified: true`。Decisions 检查匿名转述，本机核对完整原件。
 
+新工作区按同一质量合同的「从原题和原话写个人判断」办理。编纂者给每项新增判断选本题、本小问和实际动作的原话，保留做对的前缀、提示后才补的步骤及仍未验证的范围。`requirements.point_evidence` 给出原观察位置。改动的概况正文、短摘要和进展用 `point_basis` 指回本批观察或已核前版，缺证写明原因；没进概况的观察逐项交代取舍。已有限定条件的原稿经版本及纠正记录核对后可复用。
+
 Morning warmup and Project C questions now enter this same pending Capture backlog without foreground scores. Their missing score_event_id is expected, not a missing prerequisite. Read the saved actual answer, hints, correction, queue/item and source before adjudicating mastery and scheduling through the formal writer. Preserve a stated score as user evidence until adjudicated. If an older score already exists for the same real attempt, check that exact event and do not advance its schedule a second time. Scorer commands with --formal-intake belong only to an already authorized formal operation, never to a resumed learning turn.
 
 ## Authorization
@@ -18,7 +20,7 @@ Narrow the backlog when the user gives the daily short command or explicitly lim
 
 `只读`, `只检查`, or `不要修改` forces report-only mode: read pending packages and report gaps without freeze, formal writes, archive, Obsidian locator notes or cleanup.
 
-For a formal-only request with no pending work, stop. For the three-step daily request, check the already accepted records for D and resume any missing deliverable. If D has no recorded learning evidence, state that instead of substituting another day.
+When the formal work is already committed, reuse its receipt. For the ordinary daily request, read back the accepted records for D, prepare five high-frequency practice questions from that day’s documented errors for the next Beijing day, and open their study chat. Print the compact memory review covering the day’s applicable formulas, conclusions and methods. Apply the current daily delivery rules in the owning Skill for reserved papers and separately requested continuation questions. An explicitly formal-only request ends at formal readback. If D has no recorded learning evidence, report that specific gap.
 
 ## Authoritative Pending Set
 
@@ -47,7 +49,7 @@ Read `数学一回滚复习系统/schema/quick_intake_events.md`. Resolve identi
 
 ```bash
 python3 数学一回滚复习系统/scripts/quick_intake.py freeze \
-  --payload-file ${MATH_COLD_ROOT}/DATE/BATCH/freeze.json \
+  --payload-file /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/freeze.json \
   --consume-payload-file
 ```
 

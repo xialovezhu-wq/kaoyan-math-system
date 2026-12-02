@@ -1,4 +1,4 @@
 interface:
-  display_name: "数学 B 复盘审核与 C 交接"
-  short_description: "GPT-6 读完整 B 证据，正式更新知识点并门控生成 C 包"
-  default_prompt: "Use $kaoyan-math-review-audit to audit the linked completed project-B math task from its verified raw evidence, update the existing concept-review and learning-profile writers exactly once, and return the C handoff only after publication is current."
+  display_name: "数学 B 本地复盘审核"
+  short_description: "核对封存问答、更新知识点和概况，保留唯一正式事件"
+  default_prompt: "使用 $kaoyan-math-review-audit，在当前会话核对完整 B 证据并正式审核，本地就绪后按授权准备 C。"

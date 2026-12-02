@@ -77,7 +77,7 @@ For an unresolved original card, the scheduler may expose a short repair lane:
 ```bash
 python3 数学一回滚复习系统/scripts/scheduler.py same-item-repair \
   --date YYYY-MM-DD \
-  --output ${MATH_COLD_ROOT}/DATE/BATCH/same-item-repairs.json
+  --output /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/same-item-repairs.json
 ```
 
 `same_item_repair` may return the original card after 1-2 days, but it is not one of the daily queue items, not a transfer check, and not evidence that the surrounding knowledge point is stable merely because the repeated route is fluent.
@@ -98,7 +98,7 @@ First export the deterministic eligible range:
 python3 数学一回滚复习系统/scripts/scheduler.py warmup-candidates \
   --date YYYY-MM-DD \
   --count 5 \
-  --output ${MATH_COLD_ROOT}/DATE/BATCH/warmup-candidates.json
+  --output /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/warmup-candidates.json
 ```
 
 This step owns only configured stage windows, activity dates, Day 0-7 exclusion, formal identity, source version and hashes, permanent exclusions, deduplication, allowed roots, and the bounded candidate range. It must not use structured semantic labels to pick or rank the final five.
@@ -111,8 +111,8 @@ After the parent reopens every cited selected byte and completes the fail-closed
 python3 数学一回滚复习系统/scripts/scheduler.py warmup-successor \
   --date YYYY-MM-DD \
   --count 5 \
-  --candidate-bundle ${MATH_COLD_ROOT}/DATE/BATCH/warmup-candidates.json \
-  --semantic-plan ${MATH_COLD_ROOT}/DATE/BATCH/warmup-semantic-plan.json \
+  --candidate-bundle /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/warmup-candidates.json \
+  --semantic-plan /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/warmup-semantic-plan.json \
   --supersedes-queue-id WQ-EXACT-OLD-QUEUE-ID
 ```
 
@@ -154,7 +154,7 @@ Show every actual `delivered_card_id` as its own clickable Obsidian-opening entr
 
 Resolve without opening an answer-bearing destination:
 
-1. Use `http://127.0.0.1:8765/open/FORMAL_ID` when the verified bridge snapshot contains the delivered ID and the bridge is listening.
+1. Use `http://localhost:PORT/open/FORMAL_ID` when the verified bridge snapshot contains the delivered ID and the bridge is listening.
 2. Otherwise use a URL-encoded `obsidian://open?vault=kaoyan-math&file=...` when the vault-relative path is verified.
 3. Otherwise use a local-file link and state that no verified Obsidian route was available.
 
@@ -204,11 +204,11 @@ If the requested contract cannot be completed, report the exact shortage rather 
 
 The current root controls native engineering delegation without a fixed model/count/effort/fork/service tier. Never fabricate a legacy Luna proof to satisfy an older schema. Keep legacy queue receipts immutable; use only the currently supported input schema and source label. An external project-C selection must have its own provenance, exact source_commit and independent local eligibility checks; it is not a native-reader execution or a fabricated predecessor.
 
-During the learner's actual question, use question-worker's entry on whichever model the user selected and 10–20-second substantive-feedback target and single best exam method. Apply question-worker's first-use version check to the prepared teacher context; if its version is absent, stale, or not yet verified for this question, use one bounded current question/concept query with the appropriate answer-protection view, then reuse that returned context for same-question follow-ups. Keep the frozen question, order and learning progress unchanged, and do not let old errors override correct current work. Teaching and Capture finish before formal intake; no formal postcommit runs on this real-time path. Preserve Day0-7, permanent independent-correct exclusion, the same-item repair lane, hint distinctions, and all public/private answer boundaries.
+During the learner's actual question, use question-worker's entry on whichever model the user selected and current first-response timing target and single best exam method. Apply question-worker's first-use version check to the prepared teacher context; if its version is absent, stale, or not yet verified for this question, use one bounded current question/concept query with the appropriate answer-protection view, then reuse that returned context for same-question follow-ups. Keep the frozen question, order and learning progress unchanged, and do not let old errors override correct current work. Teaching and Capture finish before formal intake; no formal postcommit runs on this real-time path. Preserve Day0-7, permanent independent-correct exclusion, the same-item repair lane, hint distinctions, and all public/private answer boundaries.
 
 ## 实际讲题的考频与选填输出
 
-逐题讲解同时遵循question-worker的2026-10-27交付要求：每次实质讲解明示当前已公开考点的频次等级、去重考查次数及必要统计范围，不列具体年份或出现年份数；选择/填空先读取并核用choice_fill_guidance，二级结论须带公式/内容及适用条件。旧预处理只有方法名或结论ID不能当作读过完整依据；在当前题允许的view内通过原生有界查询及其候选/索引刷新恢复流程补当前个性化摘要、exam_frequency与技巧小包；首词未命中不得直接当作无摘要，精确预算不足按required_min_bytes补足一次。不改冻结题面/题序、不重发曝光或保存，不以统计或技巧要求绕过答案保护。
+逐题讲解沿当前 question-worker。整题 HTML 展示本轮已公开考点的频次、去重题数与统计年份，聊天按本人所问范围回答。选择/填空先读取并核用choice_fill_guidance，二级结论须带公式/内容及适用条件。旧预处理只有方法名或结论ID不能当作读过完整依据；在当前题允许的view内通过原生有界查询及其候选/索引刷新恢复流程补当前个性化摘要、exam_frequency与技巧小包；首词未命中不得直接当作无摘要，精确预算不足按required_min_bytes补足一次。不改冻结题面/题序、不重发曝光或保存，不以统计或技巧要求绕过答案保护。
 
 ## 历史网页 C 回包的来源核查
 

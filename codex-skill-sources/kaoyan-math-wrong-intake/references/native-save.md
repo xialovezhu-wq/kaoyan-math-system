@@ -1,9 +1,18 @@
 # 原生 prepare、消息边界及保存参数
 
-快速入库默认只封存本题完整真实对话、原始题图/解析图/作答图及已有的明确学习附件。不附加公式显示快照、渲染回执或状态日志，不调用math_formula_display.py，不传--formula-display-evidence及其SHA参数，不把旧显示记录作为other_attachment补入。只有用户另外明确要求归档历史显示记录时，才单独处理该范围，不能混入普通快速入库。
+Codex 当前晨练队列明确要求快存并续题时，直接使用[一次快存与续题](queue-save-next.md)。下文用于其他保存模式或精确边界恢复。
+
+快速入库默认只封存本题完整真实对话、原始题图/解析图/作答图及已有的明确学习附件。[快存题页](saved-page.md)由同一命令在登记成功后更新。不附加公式显示快照、渲染回执或状态日志，不调用math_formula_display.py，不传--formula-display-evidence及其SHA参数，不把旧显示记录作为other_attachment补入。只有用户另外明确要求归档历史显示记录时，才单独处理该范围，不能混入普通快速入库。
 
 
-复用讲题阶段留下的题目身份、当前session、起始消息位置、附件角色与卷面位置。两端共用本Skill和capture_current_math.py，由脚本识别原生日志、按编号提取原文；不临时编写提取脚本或手工拼接conversation。参数齐全直接保存；缺少位置或图片路径时只执行一次准备入口：
+复用讲题阶段留下的题目身份、当前 session、原题页、附件角色与卷面位置。普通 Codex 题已建立原题页时，直接给 `--page-key` 和 `--date`，并带已确认的附件角色和备课 item。页中已绑定的印刷题号或正式题号、起始消息及 attempt 由原生入口读出。当前会话发生分段时，脚本按客户端声明的父段身份、字节和序号边界读取本题，不需要另存整段日志。此入口省略 `--rollout`。显式传 `--rollout` 用于已锁定的单个原件范围。
+
+```sh
+python3 数学一回滚复习系统/scripts/capture_current_math.py \
+  --provider codex --page-key 原题页键 --date 原学习日期
+```
+
+原题页、附件角色或其他必要位置缺失时，使用一次 prepare。已有页可用 `prepare --page-key 原题页键`。其 `save_args.rollout` 为 null 时，正式保存同样省略 `--rollout`，沿同一页和精确结束行继续。两端均由原生脚本按编号取原文。
 
 Codex使用--provider codex，日志路径未知时省略--rollout，脚本按当前session-id只读查询应用状态数据库并核对日志身份。Claude Code使用--provider claude-code，复用SessionStart/UserPromptSubmit hook给出的--session-id和--session-context；后者绑定本会话原始日志和本次用户请求。没有hook定位时可传已知的精确--rollout和--end-message-id。两端都不得按文件修改时间挑“最新会话”、搜索其他任务，或把侧聊ID当主线程ID。Claude日志格式已受支持，旧笔记中的“Claude只能人工stage+record”不再适用。
 
@@ -33,7 +42,7 @@ python3 数学一回滚复习系统/scripts/capture_current_math.py \
 Claude保存沿用同一命令，将provider改为claude-code，将起止参数改为 `--start-message-id 本题起始UUID --end-message-id prepare返回的结束UUID`，其余题目、日期、队列和附件参数相同。--rollout复用save_args的精确日志；--image-role仍使用prepare返回的原始行号和块号。Claude图片的base64原件由脚本解码后原样封存，不截图替代。脚本校验sessionId、UUID及parentUuid消息链，跳过工具调用/结果、thinking、isMeta、侧链及压缩摘要；压缩前原文仍在时可沿原消息链读取，原文缺失或分支不匹配则明确失败，不用摘要补齐。
 
 
-已有正式ID用 `--formal-id` 替代 `--source-question-id`；无印刷题号用稳定 `--source-locator`。精确身份查询只用准备好的索引；零匹配按new_source，冲突或缺索引明确返回缺项，不能试写正式卡发现身份。题号按题图中明确的来源ID传入，例如合成印刷题号 TEST-001；另一个章节编号保留在原始题图与对话中，不拼接成猜测的索引键。
+已有正式ID用 `--formal-id` 替代 `--source-question-id`；无印刷题号用稳定 `--source-locator`。精确身份查询只用准备好的索引；零匹配按new_source，冲突或缺索引明确返回缺项，不能试写正式卡发现身份。题号按题图中明确的来源ID传入，例如ID:000001；另一个章节编号保留在原始题图与对话中，不拼接成猜测的索引键。
 
 已有已确认卷面时可追加 `--solution-line 已确认卷面行`；它是prepare返回的1起算日志物理行号，指向包含已展示卷面的整条assistant消息。Claude优先使用 `--solution-message-id 已确认卷面UUID`。脚本把该消息全部可见文字原样保存为solution_text，即使其中也有纠偏和解释，这也是预期行为；不需要裁剪、另写干净版本、重复展示或再查help。仅提到“卷面写法”但未实际给出卷面的消息不是有效候选。
 
@@ -49,3 +58,7 @@ Claude保存沿用同一命令，将provider改为claude-code，将起止参数�
 
 
 核对 recorded 或 noop，保留原 attempt、package 和 Capture 身份。结束回执见本 Skill 根。
+
+## 更正已快存题的学习日
+
+用户确认实际学习日期后，调用 `capture_current_math.py correct-study-date --capture-id 原CaptureID --from-date 原学习日 --to-date 实际学习日 --reason '本人更正的依据'`。按原回执、真实作答和北京时间核对日期。回执给出更正事件、待整理投影与已绑定备课的更新结果。再分别用 `quick_intake.py pending --date` 查询两日，核对同一 Capture 仅出现在实际学习日，原包沿原路径和哈希读回。已冻结、已收口或绑定评分与补充包时，依据原入口返回的具体冲突处理。

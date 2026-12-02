@@ -1,0 +1,37 @@
+.source-handout{container:handout / inline-size;min-width:0;margin:.6rem 0 .9rem;color:inherit;font-size:1em}
+.handout-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.15em .7em;border-bottom:1.5px solid #4a7365;padding:.2em 0 .27em}
+.handout-head h3,.handout-head h4{margin:0;font-size:1.08em;font-weight:650;line-height:1.4}
+.handout-page,.handout-note,.handout-year{font-size:.79em;color:#55665d}
+.handout-lines{line-height:1.48;font-family:"Songti SC","STIX Two Text",serif}
+.handout-line{display:flex;align-items:baseline;gap:.4em;min-width:0;padding:.17em 0;border-bottom:1px solid rgba(119,139,127,.16)}
+.handout-mark{flex:0 1 auto;max-width:44%;font-family:"PingFang SC",sans-serif;font-size:.9em;font-weight:550}
+.handout-mark:empty{display:none}
+.handout-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.handout-run{display:inline-block;max-width:none;vertical-align:middle}
+.handout-run>.katex{display:inline-block}
+.handout-math{display:block;max-width:100%;margin:.12em 0}
+.handout-mathline{display:flex;flex-wrap:wrap;align-items:center;gap:.12em .38em;min-width:0}
+.handout-mathline>.handout-run{flex:none}
+.handout-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .6em}
+.handout-figure{display:block;max-width:100%;max-height:13rem;object-fit:contain;margin:.2rem auto}
+@container handout (max-width:480px){.handout-pair{grid-template-columns:minmax(0,1fr)}}
+.handout-table-wrap{width:100%;margin:.3em 0;min-width:0}
+.handout-table{table-layout:fixed;border-collapse:collapse;width:100%;font-size:.94em}
+.handout-table :is(th,td){border:1px solid #a3b3a9;padding:.23em .36em;vertical-align:middle;text-align:left;overflow-wrap:anywhere}
+.handout-table th{font-family:"PingFang SC",sans-serif;background:rgba(113,146,127,.11)}
+.handout-mobile-head{display:none}
+.handout-hit{background:rgba(70,139,94,.11);box-shadow:inset 2px 0 #327453}
+.handout-use{font-size:.84em;line-height:1.45;margin:.23em 0;overflow-wrap:anywhere}
+.handout-use b{color:#276348}
+.handout-uses{margin:.38em 0 .12em}
+.handout-note{margin:.3em 0;line-height:1.42}
+.handout-detail{font-size:.82em;margin:.3em 0}
+.handout-stat{font-variant-numeric:tabular-nums}
+@container handout (max-width:640px){
+  .handout-table[data-columns="5"] :is(tbody,tr,td){display:block}
+  .handout-table[data-columns="5"] tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #a3b3a9;margin:.3em 0}
+  .handout-table[data-columns="5"] tr:has(th){display:none}
+  .handout-table[data-columns="5"] td:nth-child(4),.handout-table[data-columns="5"] td:nth-child(5){grid-column:1/-1}
+  .handout-table[data-columns="5"] .handout-mobile-head{display:inline-block;font:500 .85em "PingFang SC",sans-serif;color:#537461;margin-right:.55em}
+}
+@media(prefers-color-scheme:dark){.question-sheet :is(.handout-page,.handout-note,.handout-year){color:#a7b8ad}.question-sheet .handout-use b{color:#a9d9bf}}

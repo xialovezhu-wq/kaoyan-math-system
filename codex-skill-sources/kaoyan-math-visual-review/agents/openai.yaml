@@ -1,4 +1,4 @@
 interface:
-  display_name: "数学可视化复盘"
-  short_description: "真实最新证据形成一份复盘；文档不等于作答。"
-  default_prompt: "Use $kaoyan-math-visual-review for one source-backed review artifact. Explicit artifact creation includes one safe project-local subdirectory. Do not infer completion from a B document or write formal mastery. Actual question teaching keeps the one best exam method, latest related formal evidence, answer timing and separate Astra low complete 30/40-second contract."
+  display_name: "数学晚间错题复盘"
+  short_description: "把今天真正混淆的知识点连成一张可看、可记、可打印的睡前导图。"
+  default_prompt: "使用 $kaoyan-math-visual-review，依据当日真实作答和个性化摘要，制作简短的睡前错点导图。直接呈现条件、公式和彼此的联系，让我顺图看读，可自选少量基本公式遮住回忆。"

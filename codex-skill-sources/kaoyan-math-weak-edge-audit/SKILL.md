@@ -1,9 +1,15 @@
 ---
 name: kaoyan-math-weak-edge-audit
-description: "Bounded read-only semantic review of the existing `生成/弱边审计清单.md` backlog or an explicit set of formal-ID edge pairs. Use for 弱边审计, 继续弱边审计, 清理弱边清单, or a named pair such as 审计 GS-902 与 GS-903 的边. Under current SHADOW policy, produce keep, delete, or needs-user proposals from independent fine-grained evidence but do not edit formal `related`. When the user says 我一个个看 or asks for a 待裁决目录, output a numbered directory and stop until the user chooses one item. Do not use for today's card-quality/relationship closeout, generic 复核错题关联, new intake, or full-library taxonomy work; today's bounded closeout belongs to kaoyan-math-nightly-qa."
+description: "Bounded read-only semantic review of the existing `生成/弱边审计清单.md` backlog or an explicit set of formal-ID edge pairs. Use for 弱边审计, 继续弱边审计, 清理弱边清单, or a named pair such as 审计 GS-297980 与 GS-694685 的边. Under current SHADOW policy, produce keep, delete, or needs-user proposals from independent fine-grained evidence but do not edit formal `related`. When the user says 我一个个看 or asks for a 待裁决目录, output a numbered directory and stop until the user chooses one item. Do not use for today's card-quality/relationship closeout, generic 复核错题关联, new intake, or full-library taxonomy work; today's bounded closeout belongs to kaoyan-math-nightly-qa."
 ---
 
+<!-- codex-local-html:begin -->
+本机 Codex 展示本科 HTML 时，沿原生入口提交本轮获准内容。新建、切换和同页讲解更新都用 `present`，选中目标标签并核对本轮修订及指定区块。单独展示已登记实体用 `codex_browser.present_html(subject="math", entity_key=原生标识)`。普通 HTML 成品传 `source`。省略 `mode` 时沿用本聊天对该页的显示选择。明确选择侧栏时用 `mode="sidebar"` 在当前聊天窗口打开或切回目标页，指定更新文字可传 `expected_text`。尚待宿主呈现时按 `panel_url` 补投，验回屏幕上的本轮内容。本人明确只要链接时才用 `mode="link"`，聊天使用 `chat_url`。 本轮指定的原生交付格式、应用或显示位置优先。
+<!-- codex-local-html:end -->
+
 # Kaoyan Math Weak Edge Audit
+
+项目相对路径与迁移后的定位、索引恢复见[当前机器路径](../kaoyan-math-question-worker/references/local-paths.md)。已核验数学工作区时直接使用其根目录和下列相对命令；路径未知或报错时才读取该说明。
 
 ## Outcome
 
@@ -59,7 +65,8 @@ For each pair report IDs, proposal, independent evidence, and current declaratio
 
 ## Current Read And Teaching Boundary
 
+Keep the audit directory and pair decisions in chat. If the learner subsequently requests a problem explanation, use the [math sidebar workflow](../kaoyan-math-question-worker/references/sidebar-delivery.md) to open that question’s authorized HTML next to the answer.
+
 Read the exact named formal cards and current relationship policy through the canonical local route. Use real current evidence; no mandatory cold-MCP request or source bundle may self-prove a relationship. Keep proposal-only SHADOW, canonical-owner uncertainty and the user's decision-directory stop intact.
 
-If a concrete question needs explanation, hand it to question-worker's separate Astra low teaching entry and its complete 30-second target/40-second ceiling. That explanation uses the latest relevant formal history and one fast, reliable exam mainline; edge-audit metadata neither overrides current work nor authorizes a second full method or answer disclosure.
-
+用户随后需要讲题时，在当前学习模型沿 question-worker 的保护视图和同题页继续。关系提案保留原 SHADOW 权限。

@@ -1,4 +1,4 @@
 interface:
   display_name: "数学当前单题学习"
-  short_description: "按真实首答讲清线索、条件、公式、考频和推导，打开本题左页并保护答案。"
-  default_prompt: "使用 $kaoyan-math-question-worker，沿用当前模型，按真实作答和已核考频讲清条件与推导，保持答案保护。同题追问复用已读证据，在当前聊天左栏打开本题 HTML，本轮点名 iPad 时才投送。明确保存时封存已展示的内容并返回回执。"
+  short_description: "结合真实首答和考频讲清条件与推导，在 学习外屏 上持续更新同一题页并保护答案。"
+  default_prompt: "使用 $kaoyan-math-question-worker，先查北京时间当天备课目录，按题号和小问读取，细点未命中再查全局。按本轮真实作答、答案保护和已核题源讲解，保留原推导。沿详情回执在 学习外屏 同题页回看已讲步骤，本轮点名 iPad 时才投送。明确保存时沿数学原生入口封存。"

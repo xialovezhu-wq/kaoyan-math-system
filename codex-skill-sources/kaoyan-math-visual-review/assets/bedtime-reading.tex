@@ -1,0 +1,39 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,landscape,margin=0mm]{geometry}
+\usepackage{amsmath,amssymb,esint,fontspec,xeCJK,tikz}
+\usetikzlibrary{arrows.meta,calc,patterns}
+\setmainfont{STIX Two Text}
+\setsansfont{Helvetica Neue}
+\setCJKmainfont{Songti SC}
+\setCJKsansfont[BoldFont=HiraginoSansGB-W6]{HiraginoSansGB-W3}
+\definecolor{ink}{HTML}{172F36}
+\definecolor{teal}{HTML}{175B5D}
+\definecolor{rust}{HTML}{873F29}
+\definecolor{rulegray}{HTML}{9AA5A4}
+\definecolor{wash}{HTML}{EDF3F1}
+\definecolor{warm}{HTML}{F6EFE8}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1em}
+\newenvironment{readingpage}{\noindent\null\begin{tikzpicture}[remember picture,overlay]
+  \begin{scope}[shift={(current page.north west)},x=1mm,y=-1mm,
+    every node/.style={inner sep=0pt,outer sep=0pt,text=ink},>=Stealth]}{\end{scope}\end{tikzpicture}}
+\newcommand{\puttext}[4]{\node[anchor=north west,text width=#3mm,align=left] at (#1,#2) {#4};}
+\newcommand{\runninghead}[3]{\puttext{12}{7}{165}{\sffamily\fontsize{9.5}{11}\selectfont 数学一\quad／\quad 睡前复盘}
+  \node[anchor=north east] at (285,7) {\sffamily\fontsize{9.5}{11}\selectfont #1\qquad #2 / #3};}
+\newcommand{\pagetitle}[1]{\puttext{12}{14}{272}{\sffamily\bfseries\fontsize{23}{26}\selectfont #1}}
+\newcommand{\sectionname}[1]{{\sffamily\bfseries\color{teal}\fontsize{14}{17}\selectfont #1}}
+\newcommand{\leadword}[1]{{\sffamily\bfseries #1}}
+% Box the selected phrase, so the rule follows the depth of text or a fraction.
+\newcommand{\keytext}[1]{\begingroup\color{black}\sffamily\bfseries\boldmath
+  \leavevmode\vtop{\hbox{\strut #1}\kern.5pt\hrule height .8pt}\endgroup}
+\newcommand{\maintext}{\fontsize{11.5}{15.5}\selectfont}
+\newcommand{\smalltext}{\fontsize{10.5}{13.5}\selectfont}
+\newcommand{\labeltext}{\sffamily\fontsize{10}{12}\selectfont}
+\newcommand{\mapbox}[6]{\node[draw=#5,fill=#6,rounded corners=1.1mm,line width=.65pt,
+  minimum height=10mm,text width=#3mm,align=center,inner xsep=1.2mm,inner ysep=1mm,
+  font=\sffamily\fontsize{12}{14}\selectfont] (#1) at #2 {#4};}
+\tikzset{flow/.style={-{Stealth[length=2.2mm,width=1.6mm]},draw=teal,line width=.9pt,rounded corners=.7mm},
+         auxflow/.style={-{Stealth[length=2.2mm,width=1.6mm]},draw=rust,line width=.9pt,rounded corners=.7mm}}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\vv}[1]{\boldsymbol{#1}}

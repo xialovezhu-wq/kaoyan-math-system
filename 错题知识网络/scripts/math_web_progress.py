@@ -7,6 +7,7 @@ code from an archive. Interpretation and continuation belong to the Skill.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -24,7 +25,7 @@ def sha(path):
     return h.hexdigest()
 
 
-def preserve(repo, project, inputs):
+def preserve(repo, project, inputs, workspace_root=None):
     repo=Path(repo).resolve()
     files=[]
     for p in inputs:
@@ -33,10 +34,66 @@ def preserve(repo, project, inputs):
             raise ValueError('input_must_be_existing_regular_file')
         files.append({'path':path.resolve(),'sha256':sha(path),'size':path.stat().st_size})
     identity=hashlib.sha256(json.dumps([project,[(f['path'].name,f['sha256']) for f in files]],ensure_ascii=False).encode()).hexdigest()[:32]
-    parent=repo/'数学一回滚复习系统/网页续接'/project
+    if workspace_root is not None:
+        from math_workflow_storage import ensure_workspace
+        parent=ensure_workspace(Path(workspace_root)/'网页续接'/project)
+    else:
+        parent=repo/'数学一回滚复习系统/网页续接'/project
     parent.mkdir(parents=True,exist_ok=True)
-    if not parent.resolve().is_relative_to(repo):raise ValueError('recovery_directory_outside_repo')
+    if workspace_root is None and not parent.resolve().is_relative_to(repo):raise ValueError('recovery_directory_outside_repo')
     target=parent/('WEB-PROGRESS-'+identity)
+    # A retry after copying or after registry indexing must reuse the same recovery package.
+    with (parent/("."+target.name+".lock")).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        result = _preserve_files(target, parent, project, files)
+        if workspace_root is not None:
+            result["storage_registration"] = _register_preserved(target)
+        return result
+
+
+def _register_preserved(target):
+    from math_workflow_storage import cold_registry, register_cold_artifact
+    registry = cold_registry()
+    purpose = "math_web_progress:" + target.name
+    receipt = target/"receipt.json"
+    locator = target.with_suffix(".registration.json")
+
+    def remember(proof):
+        temporary = locator.with_suffix(".tmp")
+        temporary.write_text(json.dumps({"receipt_path": str(proof)}) + "\n")
+        os.replace(temporary, locator)
+
+    if locator.is_file():
+        proof_path = Path(json.loads(locator.read_bytes())["receipt_path"])
+    else:
+        # Also recover the short interval after successful registration and before
+        # writing our locator. A later parent-tree registration may own the path lookup.
+        found = next((r for r in registry.query_artifacts("hash", sha(receipt))["results"]
+                      if r["purpose"] == purpose and r["subject"] == "math" and r["destination"] == str(receipt)), None)
+        if found:
+            proof_path = Path(found["proof_receipt"])
+        else:
+            try:
+                proof_path = Path(register_cold_artifact(target, purpose=purpose)["receipt_path"])
+            except registry.RegistrationPendingError as exc:
+                remember(exc.receipt_path)
+                raise
+        remember(proof_path)
+    proof, rows, expected_hash = registry._load_proof(proof_path)
+    if (proof["root"] != str(target) or proof["subject"] != "math" or proof["purpose"] != purpose
+            or not any(r["path"] == "receipt.json" and r["sha256"] == sha(receipt) for r in rows)):
+        raise ValueError("web_recovery_registry_proof_mismatch:" + str(target))
+    try:
+        indexed = registry._index_proof(proof_path)
+    except Exception as exc:
+        raise registry.RegistrationPendingError(proof_path, exc) from exc
+    if indexed["artifact_id"] != proof["artifact_id"] or indexed["receipt_sha256"] != expected_hash:
+        raise ValueError("web_recovery_registration_readback_mismatch:" + str(target))
+    return {"status": "registered", "artifact_id": indexed["artifact_id"], "receipt_path": str(proof_path),
+            "receipt_sha256": expected_hash}
+
+
+def _preserve_files(target, parent, project, files):
     if target.exists():
         if target.is_symlink():raise ValueError('recovery_directory_symlink')
         receipt=json.loads((target/'receipt.json').read_text())
@@ -113,10 +170,18 @@ def main():
     p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[2])
     p.add_argument('--project',choices=['A','B','C'],required=True)
     p.add_argument('--input',type=Path,action='append',required=True,help='Repeat for report/JSON/ZIP files')
+    p.add_argument('--workspace-root',type=Path,default=Path(os.environ.get('MATH_COLD_ROOT','/Volumes/STUDY_ARCHIVE/math/work')) / 'recovery')
     args=p.parse_args()
-    result=preserve(args.repo,args.project,args.input)
+    from math_workflow_storage import cold_registry
+    try:
+        result = preserve(args.repo, args.project, args.input, args.workspace_root)
+    except cold_registry().RegistrationPendingError as exc:
+        print(json.dumps({"status": "preserved_registration_pending", "receipt_path": exc.receipt_path,
+                          "formal_write_count": 0, "learning_event_write_count": 0}, ensure_ascii=False))
+        return 2
     # Keep the full inventory on disk, not in the agent's live context.
-    print(json.dumps({k:result[k] for k in ('status','project','recovery_id','directory','format_issues','formal_write_count','learning_event_write_count')},ensure_ascii=False))
+    print(json.dumps({k:result[k] for k in ('status','project','recovery_id','directory','format_issues','formal_write_count','learning_event_write_count','storage_registration') if k in result},ensure_ascii=False))
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    raise SystemExit(main())

@@ -193,6 +193,19 @@ def validate_topic(topic):
             _relative(ref.get('path'))
             if not SHA.fullmatch(str(ref.get('sha256', ''))):
                 raise RecapError('recap_question_source_sha_invalid')
+    for entry in entries:
+        application = entry.get('exam_application')
+        if application is None:
+            continue
+        if not isinstance(application, dict) or entry['section'] != 'secondary_conclusions':
+            raise RecapError('exam_application_requires_secondary_conclusion')
+        for field in ('question_id', 'operation', 'step', 'action'):
+            _text(application.get(field), field)
+        if (application.get('source_kind') != 'derived_from_verified_exam_solution'
+                or not any(b['question_id'] == application['question_id']
+                           and b.get('operation') == application['operation']
+                           and entry['entry_id'] in b['entry_ids'] and b['source_refs'] for b in bindings)):
+            raise RecapError('exam_application_exact_binding_required')
     return topic
 
 
@@ -490,6 +503,7 @@ def query(root=ROOT, *, concepts=(), formal_id=None, source_id=None, operation=N
         native_id = (context or {}).get('identity') or {}
         identities.update(x for x in (native_id.get('formal_id'), native_id.get('source_question_id')) if x)
         exact = []
+        exam_sources = {}
         has_question_binding = False
         for meta in manifest['topics']:
             for binding in meta.get('question_bindings', []):
@@ -508,6 +522,9 @@ def query(root=ROOT, *, concepts=(), formal_id=None, source_id=None, operation=N
                         if current != guard['stat'] and _hash_file(root / ref['path'], current) != ref['sha256']:
                             raise RecapError('recap_question_source_changed')
                     exact.append((meta, set(binding['entry_ids']), binding['rationale']))
+                    for entry_id in binding['entry_ids']:
+                        exam_sources.setdefault(entry_id, {'question_id': binding['question_id'],
+                            'operation': binding.get('operation'), 'source_refs': binding['source_refs']})
         if has_question_binding and not exact:
             return _empty('scope_unresolved', view=view, version=manifest['version'],
                           reason='exact_question_operation_not_matched;do_not_expand_to_other_parts')
@@ -663,6 +680,12 @@ def query(root=ROOT, *, concepts=(), formal_id=None, source_id=None, operation=N
                 value.update(topic_id=topic['topic_id'], topic_title=topic['title'],
                              reference_ready=True, applicability='requires_current_condition_check',
                              practice_status='not_evaluated_use_existing_practice_reader')
+                if entry['section'] == 'secondary_conclusions' and entry['entry_id'] in exam_sources:
+                    value['verified_question_use'] = exam_sources[entry['entry_id']]
+                if entry['section'] == 'secondary_conclusions':
+                    import math_basic_formulas as specified
+                    if (root / specified.INDEX).is_file():
+                        value['exam_frequency'] = specified.frequency(root,entry['entry_id'])
                 if rationale and view == 'direct':
                     value['question_mapping_rationale'] = rationale
                 elif rationale:

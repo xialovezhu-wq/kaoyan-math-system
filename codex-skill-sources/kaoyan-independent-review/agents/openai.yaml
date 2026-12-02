@@ -1,4 +1,4 @@
 interface:
-  display_name: "数学独立复盘"
-  short_description: "数学B包本地学习，封存原始证据交GPT-6正式审核与C交接。"
-  default_prompt: "使用 $kaoyan-independent-review 学习本数学B复盘包，30分钟内结束并保存完整原始证据。"
+  display_name: "数学独立问答复盘"
+  short_description: "项目B少量逐题问答，每题上下文独立、计算从简；通常3–5题约10–15分钟。"
+  default_prompt: "使用 $kaoyan-independent-review，准备或开始数学项目B的少量逐题问答复盘，每题独立可答，只重算真实算错的步骤。"

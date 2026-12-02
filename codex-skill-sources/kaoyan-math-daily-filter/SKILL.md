@@ -1,15 +1,25 @@
 ---
 name: kaoyan-math-daily-filter
-description: "Post-study selection of already ingested formal math wrong cards. Use only after the user has finished a section or a set of questions and asks for 学习后的五道题, 根据今天这些错题筛旧题, 纠错题, 迁移检查, or an equivalent shortlist grounded in explicit completed formal IDs. Rank exact personal-gap matches first, then clearly labeled shared-knowledge fallback; exclude day 0 through day 7 activity and return fewer cards when necessary. Never author a math question. Do not use for 今天开始学习选五道, 让我今天做五道, morning/due review, or any request made before the current study set exists; those belong to kaoyan-math-warmup."
+description: 仅在明确要求按已完成正式题号筛选旧错题短名单时使用。普通次日五题和以点概面交数学 warmup，按现行真题范围及最近真实作答间隔核选。
 ---
 
+<!-- codex-local-html:begin -->
+本机 Codex 展示本科 HTML 时，沿原生入口提交本轮获准内容。新建、切换和同页讲解更新都用 `present`，选中目标标签并核对本轮修订及指定区块。单独展示已登记实体用 `codex_browser.present_html(subject="math", entity_key=原生标识)`。普通 HTML 成品传 `source`。省略 `mode` 时沿用本聊天对该页的显示选择。明确选择侧栏时用 `mode="sidebar"` 在当前聊天窗口打开或切回目标页，指定更新文字可传 `expected_text`。尚待宿主呈现时按 `panel_url` 补投，验回屏幕上的本轮内容。本人明确只要链接时才用 `mode="link"`，聊天使用 `chat_url`。 本轮指定的原生交付格式、应用或显示位置优先。
+<!-- codex-local-html:end -->
+
 # Kaoyan Math Daily Filter
+
+项目相对路径与迁移后的定位、索引恢复见[当前机器路径](../kaoyan-math-question-worker/references/local-paths.md)。已核验数学工作区时直接使用其根目录和下列相对命令；路径未知或报错时才读取该说明。
 
 ## Outcome
 
 Return at most five existing formal old cards whose redo value is supported by the explicit formal IDs completed in the current study set. Make no writes and never create a question.
 
 ## Trigger Gate
+
+普通学习后或次日五题转 [warmup](../kaoyan-math-warmup/SKILL.md)，按[以点概面选题](../kaoyan-math-nightly-qa/references/point-review-selection.md)核对同一步的题面、解析和最近真实作答。2010 年起三卷可查，数一 2010–2020 年可选，其后须有真实作答。保留 2024 数一整卷及同题、共享小问。普通晚间总结仍转visual-review知识卡片。
+
+“A 正式入库后，为明天选最应该做的五题”以及与今晚 B 并行准备的次日 C 输入属于 `kaoyan-math-warmup`，即使用户刚完成今天学习也不走本只读 shortlist。A 的正式 closeout、共享概况接受和本机教学索引读回后即可在当前会话准备 C，不依赖 B 已作答或已审核；同题距最近真实作答须严格大于 7 天。点名旧式高频晨练时，才按其 10 个完整日接触间隔办理。
 
 Trigger only when both conditions hold:
 
@@ -40,7 +50,7 @@ After the trigger gate passes, read `references/daily-filter-workflow.md`. Read 
 Run once for the complete anchor set:
 
 ```bash
-python3 错题知识网络/scripts/intake_recommend.py --date YYYY-MM-DD --seed-id GS-902 --seed-id LA-910 --top 5
+python3 错题知识网络/scripts/intake_recommend.py --date YYYY-MM-DD --seed-id GS-297980 --seed-id LA-297794 --top 5
 ```
 
 The repository loader attributes proxy scores to the actually delivered formal card and includes formal-card learning history. The old Skill script is only a compatibility forwarder; do not add another activity loader.
@@ -72,7 +82,8 @@ Use `references/output-template.md`. Confirm the run was post-study and read-onl
 
 ## Current Read And Teaching Boundary
 
+本次筛题保留受保护输出。后续讲题用[外屏整题页](../kaoyan-math-question-worker/references/sidebar-delivery.md)。
+
 Use the canonical repository recommender and live formal evidence. Do not add an MCP canary, a second recommender or a model benchmark to a live shortlist. Candidate projections do not establish the same personal error by themselves.
 
-If the learner proceeds to one selected problem, route to question-worker's separate Astra low entry: latest relevant formal history, one fast and reliable exam mainline, the complete 30-second target/40-second ceiling, and unchanged answer protection. Selection itself remains read-only and is not evidence of a completed review.
-
+后续若请求讲解，在当前学习模型沿 question-worker 的 学习外屏 同题页和授权视图继续。实际完成的 ID 才可作为筛题依据。

@@ -14,6 +14,43 @@ LEDGER = Path("数学一回滚复习系统/快速入库事件.jsonl")
 PROJECTIONS = Path("错题知识网络/个人知识点索引/正式逐点观测")
 
 
+def verify_turn_evidence(row, turns):
+    """Verify role, quotation, span and hint order in one original conversation."""
+    if row["outcome"] not in OUTCOMES or not isinstance(row["error_detail"], str):
+        raise ValueError("invalid_formal_observation_outcome")
+    if row["outcome"] in {"wrong", "unresolved"} and not row["error_detail"].strip():
+        raise ValueError("formal_observation_error_detail_required")
+    for field, role in (("user_evidence", "user"), ("hint_evidence", "assistant")):
+        evidence = row[field]
+        if not isinstance(evidence, list) or (field == "user_evidence" and not evidence):
+            raise ValueError("formal_observation_user_evidence_required")
+        for quote in evidence:
+            if not isinstance(quote, dict) or set(quote) - {"turn_span"} != {"sequence", "quote"}:
+                raise ValueError("invalid_formal_observation_quote")
+            number = quote["sequence"]
+            if type(number) is not int or not 1 <= number <= len(turns):
+                raise ValueError("formal_observation_turn_out_of_range")
+            turn = turns[number - 1]
+            if turn["role"] != role or not isinstance(quote["quote"], str) or not quote["quote"].strip() or quote["quote"] not in turn["text"]:
+                raise ValueError("formal_observation_quote_or_role_mismatch")
+            if "turn_span" in quote:
+                span = quote["turn_span"]
+                if (not isinstance(span, list) or len(span) != 2
+                        or any(type(offset) is not int for offset in span)
+                        or not 0 <= span[0] < span[1] <= len(turn["text"])
+                        or quote["quote"] not in turn["text"][span[0]:span[1]]):
+                    raise ValueError("formal_observation_quote_outside_turn_span")
+            if "application" in row and role=="user":
+                from math_pending_point_marks import user_prose
+                if quote["quote"] not in user_prose(turn["text"]):
+                    raise ValueError("formal_point_mark_requires_learner_words")
+    hints = row["hint_evidence"]
+    if row["outcome"] == "independent_correct" and hints:
+        raise ValueError("formal_observation_independent_cannot_have_hint")
+    if row["outcome"] == "corrected_after_hint" and (not hints or min(x["sequence"] for x in hints) >= max(x["sequence"] for x in row["user_evidence"])):
+        raise ValueError("formal_observation_correction_requires_prior_hint")
+
+
 def normalize(value, freeze, state, formal_by_id, verified, qi):
     import math_concept_index as native
     import wrongnet
@@ -42,18 +79,18 @@ def normalize(value, freeze, state, formal_by_id, verified, qi):
         rows, packages = [], {}
         for row in observations:
             fields = {"concept_key", "concept_label", "capture_event_id", "outcome", "error_detail", "user_evidence", "hint_evidence"}
-            if not isinstance(row, dict) or set(row) != fields:
+            if not isinstance(row, dict) or set(row)-{"application"} != fields:
                 raise ValueError("invalid_formal_observation_fields")
+            if "application" in row:
+                from math_pending_point_marks import application, scope_hash
+                scope=application(row["application"],qi.REPO_ROOT)
+                row={**row,"application":scope,"application_sha256":scope_hash(row["concept_key"],scope)}
             key, label = row["concept_key"], row["concept_label"]
             if label not in labels or native.concept_key(label) != key:
                 raise ValueError("formal_observation_requires_exact_card_concept")
             cid = row["capture_event_id"]
             if cid not in captures:
                 raise ValueError("formal_observation_capture_not_frozen_for_target")
-            if row["outcome"] not in OUTCOMES or not isinstance(row["error_detail"], str):
-                raise ValueError("invalid_formal_observation_outcome")
-            if row["outcome"] in {"wrong", "unresolved"} and not row["error_detail"].strip():
-                raise ValueError("formal_observation_error_detail_required")
             if cid not in packages:
                 capture = state["captures"][cid]
                 bundle = qi.effective_source_bundle(capture, state["amendments"].get(cid, []))
@@ -61,7 +98,7 @@ def normalize(value, freeze, state, formal_by_id, verified, qi):
                     raise ValueError("formal_observation_requires_complete_frozen_package")
                 document, manifest, children = qi.validate_source_bundle_manifest(
                     bundle["manifest_path"], "formal_concept_observations.source",
-                    expected_hash=bundle["manifest_hash"], expected_date=freeze["study_date"])
+                    expected_hash=bundle["manifest_hash"], expected_date=qi.package_study_date(capture))
                 if "conversation" not in document.get("files", {}):
                     raise ValueError("formal_observation_requires_complete_frozen_package")
                 conversation_path = qi.resolve_repo_artifact(document["files"]["conversation"]["path"], "observation.conversation")
@@ -76,24 +113,7 @@ def normalize(value, freeze, state, formal_by_id, verified, qi):
                                  "conversation": conversation["turns"]}
             package = packages[cid]
             turns = package["conversation"]
-            for field, role in (("user_evidence", "user"), ("hint_evidence", "assistant")):
-                evidence = row[field]
-                if not isinstance(evidence, list) or (field == "user_evidence" and not evidence):
-                    raise ValueError("formal_observation_user_evidence_required")
-                for quote in evidence:
-                    if not isinstance(quote, dict) or set(quote) != {"sequence", "quote"}:
-                        raise ValueError("invalid_formal_observation_quote")
-                    number = quote["sequence"]
-                    if type(number) is not int or not 1 <= number <= len(turns):
-                        raise ValueError("formal_observation_turn_out_of_range")
-                    turn = turns[number - 1]
-                    if turn["role"] != role or not isinstance(quote["quote"], str) or not quote["quote"].strip() or quote["quote"] not in turn["text"]:
-                        raise ValueError("formal_observation_quote_or_role_mismatch")
-            hints = row["hint_evidence"]
-            if row["outcome"] == "independent_correct" and hints:
-                raise ValueError("formal_observation_independent_cannot_have_hint")
-            if row["outcome"] == "corrected_after_hint" and (not hints or min(x["sequence"] for x in hints) >= max(x["sequence"] for x in row["user_evidence"])):
-                raise ValueError("formal_observation_correction_requires_prior_hint")
+            verify_turn_evidence(row, turns)
             rows.append(row)
         normalized.append({**target, "observations": rows, "capture_bindings": bindings, "packages": packages,
                            "study_date": freeze["study_date"],

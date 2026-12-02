@@ -1,0 +1,4 @@
+interface:
+  display_name: "数学每日备课"
+  short_description: "按北京时间整理当天指定章节、题号、历史表现与偏好，逐题供讲解直接调取。"
+  default_prompt: "使用 $kaoyan-math-daily-prestudy，根据我今天的范围与题号核对原题，整理逐小问讲解依据。"

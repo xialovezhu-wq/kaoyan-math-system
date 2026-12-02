@@ -748,6 +748,33 @@ def first_heading(body: str) -> str:
     return ""
 
 
+def _weighted_score(
+        wrong_point, fine_knowledge, broad_knowledge, specific_errors, generic_errors,
+        specific_methods, generic_methods, traps, specific_question_type, broad_question_type,
+        method_card, action_gap, text, same_subject, same_chapter):
+    # 当前网络优先按知识点召回；具体错点只作增强信号，不作为第一分类轴。
+    score = (
+        0.05 * wrong_point
+        + 0.32 * fine_knowledge
+        + 0.03 * broad_knowledge
+        + 0.10 * specific_errors
+        + 0.02 * generic_errors
+        + 0.14 * specific_methods
+        + 0.02 * generic_methods
+        + 0.05 * traps
+        + 0.11 * specific_question_type
+        + 0.01 * broad_question_type
+        + 0.06 * method_card
+        + 0.02 * action_gap
+        + 0.03 * text
+        + 0.02 * same_subject
+    )
+    if same_chapter and fine_knowledge > 0:
+        score += 0.02
+    score = max(0.0, min(score, 1.0))
+    return round(score, 4)
+
+
 def similarity(a: dict[str, Any], b: dict[str, Any]) -> tuple[float, list[str]]:
     ma = a["meta"]
     mb = b["meta"]
@@ -797,26 +824,10 @@ def similarity(a: dict[str, Any], b: dict[str, Any]) -> tuple[float, list[str]]:
     same_subject = 1.0 if str(ma.get("subject", "")) == str(mb.get("subject", "")) and ma.get("subject") else 0.0
     same_chapter = 1.0 if str(ma.get("chapter", "")) == str(mb.get("chapter", "")) and ma.get("chapter") else 0.0
 
-    # 当前网络优先按知识点召回；具体错点只作增强信号，不作为第一分类轴。
-    score = (
-        0.05 * wrong_point
-        + 0.32 * fine_knowledge
-        + 0.03 * broad_knowledge
-        + 0.10 * specific_errors
-        + 0.02 * generic_errors
-        + 0.14 * specific_methods
-        + 0.02 * generic_methods
-        + 0.05 * traps
-        + 0.11 * specific_question_type
-        + 0.01 * broad_question_type
-        + 0.06 * method_card
-        + 0.02 * action_gap
-        + 0.03 * text
-        + 0.02 * same_subject
-    )
-    if same_chapter and fine_knowledge > 0:
-        score += 0.02
-    score = max(0.0, min(score, 1.0))
+    score = _weighted_score(
+        wrong_point, fine_knowledge, broad_knowledge, specific_errors, generic_errors,
+        specific_methods, generic_methods, traps, specific_question_type, broad_question_type,
+        method_card, action_gap, text, same_subject, same_chapter)
 
     reasons: list[str] = []
     common_topics = sorted(set(a.get("topic_chains", [])) & set(b.get("topic_chains", [])))
@@ -892,7 +903,7 @@ def similarity(a: dict[str, Any], b: dict[str, Any]) -> tuple[float, list[str]]:
     if text >= 0.42:
         reasons.append("题干/解法文本相似")
 
-    return round(score, 4), reasons
+    return score, reasons
 
 
 def relation_level(a: dict[str, Any], b: dict[str, Any], score: float, reasons: list[str]) -> tuple[str, str, float]:
@@ -919,6 +930,17 @@ def relation_level(a: dict[str, Any], b: dict[str, Any], score: float, reasons: 
     declared = is_declared_related(a, b)
     specific_topics = [item for item in common_topic if item not in BROAD_TOPIC_CHAINS]
 
+    weak_signal = broad_knowledge or common_errors or common_methods or common_types or common_traps or common_action_gaps
+    return _classify_relation(
+        score, same_subject, specific_topics, fine_knowledge, specific_methods, specific_errors,
+        specific_types, specific_traps, common_method_cards, has_text, common_topic, declared,
+        weak_signal)
+
+
+def _classify_relation(
+        score, same_subject, specific_topics, fine_knowledge, specific_methods, specific_errors,
+        specific_types, specific_traps, common_method_cards, has_text, common_topic, declared,
+        weak_signal):
     level = "弱关联"
     source = "noisy"
     adjusted = score
@@ -956,7 +978,7 @@ def relation_level(a: dict[str, Any], b: dict[str, Any], score: float, reasons: 
         [x for x in (fine_knowledge, specific_errors, specific_methods, specific_types, specific_traps, common_method_cards) if x]
     ) >= 2:
         level, source, adjusted = "中关联", "multi_signal", score
-    elif broad_knowledge or common_errors or common_methods or common_types or common_traps or common_action_gaps or has_text or common_topic:
+    elif weak_signal or has_text or common_topic:
         level, source, adjusted = "弱关联", "weak_audit", score
 
     if declared:
@@ -977,30 +999,217 @@ def common_reason(label: str, left: Any, right: Any) -> list[str]:
     return [f"{label}：{', '.join(common)}"]
 
 
+def _reference_pairs(cards):
+    for index, left in enumerate(cards):
+        for right in cards[index + 1:]:
+            score, reasons = similarity(left, right)
+            yield left, right, score, reasons, relation_level(left, right, score, reasons)
+
+
+# The ordering matches both the score terms and the displayed reason sequence.
+_AXIS_LABELS = ("共同具体错点", "共同细知识点", "共同粗知识点", "共同错因", "共同粗错因",
+                "共同方法", "共同粗方法", "共同陷阱", "共同粗陷阱", "共同题型", "共同粗题型",
+                "共同方法卡", "共同动作断点")
+
+
+def _split_axis(values, broad):
+    return values - broad, values & broad
+
+
+def _card_axes(card):
+    meta = card["meta"]
+    methods, gaps = method_gap_signals(meta)
+    return (
+        set(evidence_items(meta.get("wrong_point"))),
+        *_split_axis(signal_set(meta.get("knowledge")), BROAD_KNOWLEDGE),
+        *_split_axis(set(evidence_items(meta.get("error_causes"))), GENERIC_ERROR_CAUSES),
+        *_split_axis(set(evidence_items(meta.get("methods"))), GENERIC_METHODS),
+        *_split_axis(set(evidence_items(meta.get("traps"))), GENERIC_TRAPS),
+        *_split_axis(set(evidence_items(meta.get("question_type"))), BROAD_QUESTION_TYPES),
+        set(methods), set(gaps),
+    )
+
+
+def gram_dot_block(postings: list[list[tuple[int, int]]], size: int, start: int, stop: int) -> list[list[int]]:
+    """Strict upper triangle for a bounded block of left cards, using exact integer sums."""
+    from bisect import bisect_left
+    dots = [[0] * (size - left - 1) for left in range(start, stop)]
+    for posting in postings:
+        for pos in range(bisect_left(posting, (start,)), bisect_left(posting, (stop,))):
+            left, left_count = posting[pos]
+            row = dots[left - start]
+            for right, right_count in posting[pos + 1:]:
+                row[right - left - 1] += left_count * right_count
+    return dots
+
+
+# Keep the exact unbounded Python implementation available to native trials.
+_python_gram_dot_block = gram_dot_block
+
+
+_PAIR_EXTENSION = "fa________scripts_wrongnet_gram_dot_block"
+_PAIR_CRATE = Path(__file__).resolve().parents[1] / "native/gram_dot_block"
+_PAIR_RUNTIME = Path(__file__).resolve().parents[2] / ".private/fast-anything/gram-dot"
+_PAIR_TOOL_REV = "80ab099817b3d07ebe5b5221d4a9c6b881cfd044"
+
+
+def _pair_source_version():
+    paths = {"wrongnet.py": Path(__file__).resolve()}
+    for relative in ("Cargo.toml", "Cargo.lock", ".cargo/config.toml", "src/lib.rs"):
+        paths[relative] = _PAIR_CRATE / relative
+    digests = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in paths.items()}
+    return hashlib.sha256(json.dumps(digests, sort_keys=True).encode()).hexdigest()
+
+
+def _pair_runtime_identity():
+    import platform
+    import sysconfig
+    import subprocess
+    cpu_family = (subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.cpufamily"], text=True).strip()
+                  if sys.platform == "darwin" else platform.processor())
+    return {"cpu_family": cpu_family, "arch": platform.machine(), "platform": sys.platform, "python": list(sys.version_info[:3]),
+            "soabi": sysconfig.get_config_var("SOABI"), "tool_revision": _PAIR_TOOL_REV}
+
+
+def _pair_backend():
+    import importlib.util
+    import subprocess
+    state = {"selected_backend": "python", "native_loaded": False, "source_version": None,
+             "binary_version": None, "binary_path": None, "fallback_reason": None}
+    def python_backend(reason):
+        state["fallback_reason"] = reason
+        return gram_dot_block, state
+    if os.environ.get("KAOYAN_MATH_PAIR_BACKEND") == "reference":
+        state["selected_backend"] = "python_reference"
+        return python_backend("original pair enumeration requested")
+    if os.environ.get("FAST_ANYTHING_DISABLE") == "1" or (_PAIR_RUNTIME / "disabled").exists():
+        return python_backend("native disabled")
+    try:
+        state["source_version"] = _pair_source_version()
+        release = json.loads((_PAIR_RUNTIME / "current.json").read_bytes())
+        if not isinstance(release, dict) or release.get("schema") != 1:
+            return python_backend("unknown native release manifest")
+        if state["source_version"] != release.get("source_version"):
+            return python_backend("source version changed")
+        if release.get("runtime") != _pair_runtime_identity():
+            return python_backend("runtime identity changed")
+        digest = release.get("binary_version")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            return python_backend("invalid binary version")
+        binary = _PAIR_RUNTIME / digest / (_PAIR_EXTENSION + ".abi3.so")
+        if hashlib.sha256(binary.read_bytes()).hexdigest() != digest:
+            return python_backend("binary digest mismatch")
+        module = sys.modules.get(_PAIR_EXTENSION)
+        if module is None:
+            spec = importlib.util.spec_from_file_location(_PAIR_EXTENSION, binary)
+            if spec is None or spec.loader is None:
+                return python_backend("no extension loader")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            module._python_reference = gram_dot_block
+            sys.modules[_PAIR_EXTENSION] = module
+        elif Path(module.__file__).resolve() != binary.resolve():
+            return python_backend("another release is loaded in this process")
+        kernel = module.gram_dot_block
+    except (OSError, ValueError, ImportError, AttributeError, subprocess.SubprocessError) as error:
+        return python_backend(f"{type(error).__name__}: {error}")
+    state.update(selected_backend="rust", native_loaded=True, binary_version=digest, binary_path=str(binary))
+    return kernel, state
+
+
+def pair_backend_status(args):
+    _, state = _pair_backend()
+    print(json.dumps({**state, "entry": str(Path(__file__).resolve()), "python": sys.executable}, ensure_ascii=False))
+    return 0
+
+
+def _prepared_pairs(cards, kernel=gram_dot_block):
+    axes = [_card_axes(card) for card in cards]
+    lengths = [tuple(map(len, fields)) for fields in axes]
+    topics = [set(card.get("topic_chains", [])) for card in cards]
+    declarations = [related_ids(card["meta"]) for card in cards]
+    norms = []
+    by_gram = defaultdict(list)
+    for index, card in enumerate(cards):
+        grams = card["grams"]
+        for gram, count in grams.items():
+            # Imported fractional counters require the reference left-to-right
+            # accumulation order. The local n-gram builder always emits ints.
+            if type(count) is not int:
+                yield from _reference_pairs(cards)
+                return
+            by_gram[gram].append((index, count))
+        norms.append(math.sqrt(sum(count * count for count in grams.values())))
+    postings = [items for items in by_gram.values() if len(items) > 1]
+    size = len(cards)
+    for start in range(0, size - 1, 64):
+        block = kernel(postings, size, start, min(start + 64, size - 1))
+        for offset, row in enumerate(block):
+            i = start + offset
+            left = cards[i]
+            ma = left["meta"]
+            for j, dot in enumerate(row, i + 1):
+                right = cards[j]
+                mb = right["meta"]
+                shared = [x & y for x, y in zip(axes[i], axes[j])]
+                ratios = [len(hit) / (nx + ny - len(hit)) if hit else 0.0
+                          for hit, nx, ny in zip(shared, lengths[i], lengths[j])]
+                text = dot / (norms[i] * norms[j]) if norms[i] and norms[j] else 0.0
+                same_subject = bool(ma.get("subject") and str(ma.get("subject", "")) == str(mb.get("subject", "")))
+                chapter = bool(ma.get("chapter") and str(ma.get("chapter", "")) == str(mb.get("chapter", "")))
+                # Broad traps explain a relation but have no numeric weight.
+                score = _weighted_score(*ratios[:8], *ratios[9:], text, same_subject, chapter)
+                topic = topics[i] & topics[j]
+                declared = right["id"] in declarations[i] or left["id"] in declarations[j]
+                reasons = []
+                if topic:
+                    reasons.append("共同专题链：" + ", ".join(sorted(topic)))
+                if declared:
+                    reasons.append("已声明关系：related 字段（仍需独立证据定级）")
+                reasons.extend(label + "：" + ", ".join(sorted(hit))
+                               for label, hit in zip(_AXIS_LABELS, shared) if hit)
+                if same_subject:
+                    reasons.append(f"同科目：{ma.get('subject')}")
+                if chapter and (shared[1] or shared[2]):
+                    reasons.append(f"同章节：{ma.get('chapter')}")
+                if text >= 0.42:
+                    reasons.append("题干/解法文本相似")
+                classification = _classify_relation(
+                    score, ma.get("subject") and ma.get("subject") == mb.get("subject"),
+                    topic - BROAD_TOPIC_CHAINS, shared[1], shared[5], shared[3], shared[9],
+                    shared[7], shared[11], text >= 0.42, topic, declared,
+                    any(shared[2:11]) or shared[12])
+                yield left, right, score, reasons, classification
+
+
 def compute_pairs(cards: list[dict[str, Any]], threshold: float) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     recommendation_pairs: list[dict[str, Any]] = []
     weak_pairs: list[dict[str, Any]] = []
-    for idx, left in enumerate(cards):
-        for right in cards[idx + 1 :]:
-            score, reasons = similarity(left, right)
-            level, source, adjusted_score = relation_level(left, right, score, reasons)
-            if adjusted_score < threshold and not source.startswith("declared_") and source != "topic_chain":
-                continue
-            if not has_substantive_relation(reasons):
-                continue
-            pair = {
-                "a": left["id"],
-                "b": right["id"],
-                "score": round(adjusted_score, 4),
-                "raw_score": score,
-                "level": level,
-                "source": source,
-                "reasons": reasons,
-            }
-            if level in RECOMMENDATION_LEVELS:
-                recommendation_pairs.append(pair)
-            else:
-                weak_pairs.append(pair)
+    if len(cards) < 2:
+        return [], []
+    if os.environ.get("KAOYAN_MATH_PAIR_BACKEND") == "reference":
+        evaluations = _reference_pairs(cards)
+    else:
+        kernel, _ = _pair_backend()
+        evaluations = _prepared_pairs(cards, kernel)
+    for left, right, score, reasons, (level, source, adjusted_score) in evaluations:
+        if adjusted_score < threshold and not source.startswith("declared_") and source != "topic_chain":
+            continue
+        if not has_substantive_relation(reasons):
+            continue
+        pair = {
+            "a": left["id"],
+            "b": right["id"],
+            "score": round(adjusted_score, 4),
+            "raw_score": score,
+            "level": level,
+            "source": source,
+            "reasons": reasons,
+        }
+        if level in RECOMMENDATION_LEVELS:
+            recommendation_pairs.append(pair)
+        else:
+            weak_pairs.append(pair)
 
     recommendation_pairs = cap_recommendations(recommendation_pairs, MAX_RECOMMENDATIONS_PER_CARD)
     return (
@@ -1731,6 +1940,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="考研数学错题知识网络工具")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    sub.add_parser("backend", help="检查关系重建实际后端和版本").set_defaults(func=pair_backend_status)
+
     p_rebuild = sub.add_parser("rebuild", help="重建索引、相似题清单和网络图")
     p_rebuild.add_argument("--threshold", type=float, default=0.22, help="相似关系阈值")
     p_rebuild.set_defaults(func=rebuild)
@@ -1753,7 +1964,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_knowledge.set_defaults(func=knowledge)
 
     p_new = sub.add_parser("new", help="生成一张空白错题卡")
-    p_new.add_argument("id", help="错题编号，例如 GS-001")
+    p_new.add_argument("id", help="错题编号，例如 GS-486977")
     p_new.add_argument("--title", default="待补充")
     p_new.add_argument("--subject", default="待补充")
     p_new.add_argument("--chapter", default="待补充")

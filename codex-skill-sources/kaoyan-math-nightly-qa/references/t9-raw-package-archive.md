@@ -4,12 +4,12 @@ New archive work runs only after the package's capture is committed by one succe
 
 ## Volume Identity
 
-The exact archive root is `/Volumes/T9-Data`. Reject `/Volumes/T9-Data 1` and any alternate root.
+The exact archive root is `/Volumes/STUDY_ARCHIVE`. Reject `/Volumes/STUDY_ARCHIVE 1` and any alternate root.
 
-Before every copy, verify `/Volumes/T9-Data/00_迁移管理/状态/volume-sentinel.json` with all three gates:
+Before every copy, verify `/Volumes/STUDY_ARCHIVE/system/volume/volume-sentinel.json` with all three gates:
 
-- SHA-256 `f086b32b29b2b38f1a28dffb8fde4fa850078332d8a23ae269cc8e857a6bd2ca`;
-- `volume_name: T9-Data`;
+- SHA-256 `0000000000000000000000000000000000000000000000000000000000000000`;
+- `volume_name: STUDY_ARCHIVE`;
 - `volume_uuid: 00000000-0000-0000-0000-000000000000`.
 
 Reject a symlink archive root and any symlink in an existing destination or staging parent component. Before creating a directory or copying bytes, resolve the planned destination against the verified root and prove it remains inside that exact T9 volume; recheck after parent creation and before atomic publish.
@@ -27,7 +27,7 @@ The math subject-relative root is `03_数学/资料库/原始会话资料`. The 
 7. Append and reread one archive receipt in `数学一回滚复习系统/原始会话归档回执.jsonl`.
 8. Bind display closure receipt ID/SHA, formal-reference scan SHA, stable-asset count, no-display proof and `pending_component` into the archive receipt and pointer. Only after display, archive and Obsidian path states are all verified, atomically write and reread `archive-pointer.json` with a cleanup intent. Only then remove local `attachments/`. Keep local manifest, conversation, source and package receipt so the pointer can be validated and cleanup can resume.
 
-The locator note frontmatter contains exactly the archive authority fields: `type=raw_archive_locator`, `subject=math`, `package_id`, `formal_ids`, `archive_volume=T9-Data`, `raw_archive_relpath`, `raw_archive_manifest_sha256`, `raw_archive_package_sha256`, `archive_verified_at`, and `archive_status=verified`.
+The locator note frontmatter contains exactly the archive authority fields: `type=raw_archive_locator`, `subject=math`, `package_id`, `formal_ids`, `archive_volume=STUDY_ARCHIVE`, `raw_archive_relpath`, `raw_archive_manifest_sha256`, `raw_archive_package_sha256`, `archive_verified_at`, and `archive_status=verified`.
 
 Do not edit `.base` files.
 
@@ -39,7 +39,7 @@ Preview the exact capture with zero writes:
 
 ```bash
 python3 数学一回滚复习系统/scripts/archive_legacy_evidence.py \
-  --repo /Users/your-user/Documents/kaoyan-math \
+  --repo . \
   --capture-id MFI-CAP-ID
 ```
 
@@ -47,7 +47,7 @@ Only after checking the preview, apply the same content-derived authorization:
 
 ```bash
 python3 数学一回滚复习系统/scripts/archive_legacy_evidence.py \
-  --repo /Users/your-user/Documents/kaoyan-math \
+  --repo . \
   --capture-id MFI-CAP-ID \
   --apply \
   --authorization MATH-LEGACY-ARCHIVE-APPLY-SHA256

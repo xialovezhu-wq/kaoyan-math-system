@@ -21,8 +21,8 @@ import tempfile
 import math_runtime_paths
 
 REPO = Path(__file__).resolve().parents[2]
-T9 = Path('/Volumes/Study-Archive')
-WORK_ROOT = T9 / '03_数学/资料库/网页加工中间文件'
+T9 = Path(os.environ.get('STUDY_ARCHIVE_ROOT', '/Volumes/STUDY_ARCHIVE'))
+WORK_ROOT = Path(os.environ.get('MATH_COLD_ROOT', T9 / 'math/work'))
 RECEIPTS = REPO / '数学一回滚复习系统/中间文件归档回执'
 REGISTRY_MODULE = math_runtime_paths.storage_map_root(REPO) / 'cold_storage.py'
 

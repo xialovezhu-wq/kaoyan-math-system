@@ -14,7 +14,7 @@
 先用固定准备入口验证并定位原包、快照引用，避免手工搬运或拼证据：
 
 ```sh
-python3 错题知识网络/scripts/math_enhancement_input.py --zip ${MATH_COLD_ROOT}/DATE/BATCH/originals/advice.zip --workspace-root ${MATH_COLD_ROOT}/DATE/BATCH
+python3 错题知识网络/scripts/math_enhancement_input.py --zip /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH/originals/advice.zip --workspace-root /Volumes/STUDY_ARCHIVE/math/work/DATE/BATCH
 ```
 
 读取返回的实际advice路径、prepared_profiles路径、包身份与缺项。仅当status=prepared且gaps为空才进入正式写入；legacy缺profiles或未知概念保持partial，不称增强完整。此命令不写学习事实、不执行ZIP内脚本。引用映射和实际字节核对由它完成。

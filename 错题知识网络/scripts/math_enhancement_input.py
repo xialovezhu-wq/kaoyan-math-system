@@ -367,7 +367,7 @@ class PublishedSnapshot:
         self.library = load_json(manifest_file)
         if (
             self.library.get("subject") != "math"
-            or self.library.get("repository") != "YOUR_GITHUB_ACCOUNT/kaoyan-math"
+            or self.library.get("repository") != "example-account/kaoyan-math"
             or self.library.get("branch") != "main"
         ):
             fail("published_library_identity_mismatch")
@@ -1020,7 +1020,7 @@ def parser() -> argparse.ArgumentParser:
     value.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
     value.add_argument("--bridge-root", type=Path, default=math_runtime_paths.bridge_root())
     value.add_argument("--workspace-root", type=Path,
-                       default=Path("/Volumes/Study-Archive/03_数学/资料库/网页加工中间文件/接收工作区"),
+                       default=Path("/Volumes/STUDY_ARCHIVE/math/work/接收工作区"),
                        help="T9 directory for ZIPs, extraction, prepared results and process receipts")
     value.add_argument("--published-root", type=Path, help="Optional already materialized fixed-snapshot root")
     value.add_argument("--publication-receipt", type=Path, help="Optional exact verified publication receipt")

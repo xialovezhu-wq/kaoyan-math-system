@@ -1,0 +1,127 @@
+/* Method nodes and the native process disclosures share the same reading measure. */
+.method-map {
+  color-scheme: light dark;
+  --map-surface: light-dark(#fff, #222b2a);
+  --map-soft: light-dark(#f5f7f6, #293330);
+  --map-ink: light-dark(#20342f, #eaf1ed);
+  --map-muted: light-dark(#50665f, #acbeb5);
+  --map-line: light-dark(#cbd6d0, #4d6058);
+  --map-joint: light-dark(#95a99e, #778d81);
+  --map-accent: light-dark(#126758, #89d9ba);
+  --map-selected: light-dark(#e8f4ed, #1b3d32);
+  --map-focus: light-dark(#005d50, #baf7df);
+  --map-gutter: clamp(.7rem, 1.5vw, 1.25rem);
+  --map-indent: .65rem;
+  --map-radius: .42rem;
+  --map-caption: .79em;
+  --map-columns: minmax(0, 28%) var(--map-gutter) minmax(0, 1fr);
+  container-type: inline-size;
+  color: var(--map-ink);
+  line-height: 1.5;
+}
+.method-map * {box-sizing: border-box}
+.method-map .mapping-headings,.method-map .mapping-row {
+  display: grid; grid-template-columns: var(--map-columns); align-items: start;
+}
+.method-map .mapping-headings {
+  color: var(--map-muted); font-weight: 640; margin-block: .25em .6em;
+}
+.method-map .mapping-headings span:last-child {grid-column: 3}
+.method-map .mapping-tree,.method-map .mapping-tree ul {margin: 0; padding: 0; list-style: none}
+.method-map .mapping-tree li {--inset: min(calc(var(--depth) * var(--map-indent)), 20cqi); position: relative}
+.method-map .mapping-tree ul > li {padding-top: .62rem}
+.method-map .mapping-tree ul > li::before,.method-map .mapping-tree ul > li::after {
+  content: ""; position: absolute; left: calc(var(--inset) - var(--map-indent) + .25rem);
+  pointer-events: none; border-color: var(--map-line); border-style: solid; border-width: 0;
+}
+.method-map .mapping-tree ul > li::before {top: 0; bottom: 0; border-inline-start-width: 1px}
+.method-map .mapping-tree ul > li:last-child::before {bottom: auto; height: 1.92rem}
+.method-map .mapping-tree ul > li::after {top: 1.92rem; width: calc(var(--map-indent) - .25rem); border-block-start-width: 1px}
+.method-map .mapping-method {
+  display: flex; flex-direction: column; align-self: stretch; min-width: 0; padding-inline-start: var(--inset);
+}
+.method-map li:has(>ul) > .mapping-row > .mapping-method::after {
+  content: ""; flex: 1; margin-inline-start: .25rem; border-inline-start: 1px solid var(--map-line);
+}
+.method-map .mapping-label,.method-map .mapping-pick {
+  display: block; min-width: 0; overflow-wrap: anywhere; text-align: start;
+}
+.method-map .mapping-label:has(math) {max-width: 100%; overflow-x: auto}
+.method-map .mapping-method > .mapping-label,.method-map .mapping-pick {
+  width: 100%; min-height: 2.55rem; padding: .4rem .57rem; line-height: 1.4;
+  font-family: inherit; font-size: 1em; font-weight: 620; color: var(--map-ink);
+  border: 1px solid var(--map-line); border-radius: var(--map-radius); background: var(--map-soft);
+}
+.method-map .mapping-pick {cursor: pointer}
+.method-map .step-number {
+  display: block; font-weight: 600; font-size: var(--map-caption); margin: 0 0 .18em; color: var(--map-muted);
+}
+.method-map .mapping-arrow {display: block; position: relative; height: 1px; margin-top: 1.29rem; background: var(--map-joint); color: var(--map-joint)}
+.method-map .mapping-arrow::after {
+  position: absolute; content: ""; right: 1px; top: -2px; width: 4px; height: 4px;
+  border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg);
+}
+.method-map .mapping-process {
+  min-width: 0; margin: 0; color: var(--map-ink); background: var(--map-surface);
+  border: 1px solid var(--map-line); border-radius: var(--map-radius);
+}
+.method-map .mapping-process > summary {
+  display: flex; align-items: center; gap: .4em; justify-content: space-between;
+  min-height: 2.55rem; padding: .5em .73em; border-radius: inherit;
+  list-style: none; overflow-wrap: anywhere; font-weight: 550; cursor: pointer;
+}
+.method-map .mapping-process > summary::-webkit-details-marker {display: none}
+.method-map .mapping-preview {display: block; flex: 1; min-width: 0}
+.method-map .mapping-chevron {display: block; width: .43em; height: .43em; margin: -.2em .15em 0 0; border: solid var(--map-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg)}
+.method-map .mapping-process[open] .mapping-chevron {transform: rotate(225deg); margin-top: .2em}
+.method-map .mapping-row[data-current] .mapping-pick {
+  border-color: var(--map-accent); box-shadow: inset 3px 0 var(--map-accent); background: var(--map-selected); color: var(--map-accent);
+}
+.method-map .mapping-row[data-current] .mapping-process {border-color: var(--map-accent)}
+.method-map .mapping-row[data-current] .mapping-process > summary {background: var(--map-selected)}
+.method-map .mapping-row[data-current] .mapping-arrow {height: 2px; background: var(--map-accent); color: var(--map-accent)}
+.method-map .mapping-detail {
+  display: grid; gap: .65em; min-width: 0; padding: .65em .78em .72em;
+  border-top: 1px solid var(--map-line); overflow-wrap: anywhere;
+}
+.method-map .mapping-section {min-width: 0}
+.method-map .mapping-section h3 {
+  margin: 0 0 .15em; color: var(--map-muted); font: 650 var(--map-caption)/1.5 system-ui,"PingFang SC",sans-serif;
+}
+.method-map .mapping-section p {margin: 0}
+.method-map .mapping-section p + p {margin-block-start: .25em}
+.method-map .mapping-text,.method-map .mapping-equation {display: block; min-width: 0}
+.method-map .mapping-equation {
+  max-width: 100%; overflow-x: auto; padding: .3em .08em; font-size: 1.08em;
+}
+.method-map math {font-family: "STIX Two Math","Cambria Math","Latin Modern Math",math; font-weight: normal}
+.method-map .mapping-equation math[display=block] {margin: .12em 0; width: max-content; max-width: none; text-align: start; math-style: normal}
+.method-map .mapping-ask {
+  display: inline-flex; align-items: center; justify-content: center; align-self: flex-start;
+  min-height: 1.9rem; margin: .18rem 0; padding: .2em .42em; border: 0; border-radius: .3rem;
+  background: transparent; color: var(--map-accent); font: 580 var(--map-caption)/1.45 system-ui,"PingFang SC",sans-serif;
+  text-align: start; cursor: pointer;
+}
+.method-map .mapping-ask::before {
+  content: ""; width: .6em; height: .72em; border: 1px solid currentColor; border-radius: 1px;
+  box-shadow: -2px -2px 0 -1px currentColor; margin-inline: .12em .45em;
+}
+.method-map .mapping-feedback {font-size: var(--map-caption); color: var(--map-muted); overflow-wrap: anywhere}
+.method-map .mapping-row:not([data-current]) :is(.mapping-ask,.mapping-feedback) {display: none}
+.method-map :is(.mapping-pick,summary,.mapping-ask):focus-visible {outline: 3px solid var(--map-focus); outline-offset: 2px}
+@media (hover:hover) {
+  .method-map :is(.mapping-pick,summary,.mapping-ask):hover {background: var(--map-selected); color: var(--map-accent)}
+}
+.method-map :is(.mapping-pick,summary,.mapping-ask):active {box-shadow: inset 0 0 0 2px var(--map-accent)}
+@container (max-width: 25rem) {
+  .method-map .mapping-row {grid-template-columns: minmax(0,1fr)}
+  .method-map .mapping-headings {display: flex; gap: .5em}
+  .method-map .mapping-headings span + span::before {content: "→"; margin-inline-end: .5em}
+  .method-map .mapping-process {margin-inline-start: var(--inset)}
+  .method-map .mapping-arrow {width: 1px; height: .7em; margin: 0 0 0 calc(var(--inset) + 1em)}
+  .method-map .mapping-row[data-current] .mapping-arrow {width: 2px; height: .7em}
+  .method-map .mapping-arrow::after {right: -2px; top: auto; bottom: 1px; transform: rotate(135deg)}
+}
+@media (forced-colors:active) {
+  .method-map .mapping-row[data-current] :is(.mapping-pick,.mapping-process) {border-inline-start: 4px solid Highlight}
+}
